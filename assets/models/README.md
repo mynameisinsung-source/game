@@ -72,8 +72,8 @@
 | `flywheel.glb` | 1.00 × 2.10 × 2.10 | 11,652 | 고름바퀴: spin_wheel |
 | `spinlamp.glb` | 1.00 × 1.06 × 0.84 | 8,408 | 돌림등: part1_glow |
 | `mast.glb` | 0.94 × 2.63 × 0.80 | 7,572 | 줄기둥: part1_pulley |
-| `winch.glb` | 0.98 × 1.12 × 0.95 | 12,204 | 손감개: spin_handle |
-| `recorder.glb` | 0.96 × 0.99 × 1.03 | 9,912 | 기록통: spin_drum |
+| `winch.glb` | 0.95 × 0.98 × 0.95 | 12,108 | 손감개: spin_handle |
+| `recorder.glb` | 0.96 × 0.95 × 1.03 | 9,912 | 기록통: spin_drum |
 | `lockbox.glb` | 0.95 × 0.99 × 0.90 | 8,764 | 태엽 자물쇠 상자 |
 | `signpost.glb` | 1.13 × 2.07 × 0.90 | 1,636 | 길목 이정표 |
 | `npc_hansol.glb` | 0.52 × 1.76 × 0.37 | 31,120 | 한솔: hit, idle, sit, talk, walk, wind_down |

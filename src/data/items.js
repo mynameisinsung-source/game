@@ -5,7 +5,7 @@ import { MACHINES } from './machines.js';
 export const ITEMS = {};
 const add = (key, name, o = {}) => { ITEMS[key] = { key, name, max: 99, price: 1, ...o }; };
 
-const PLACEABLE = ['dirt', 'cobble', 'sand', 'log', 'planks', 'brick', 'glass', 'snow', 'lamp', 'flower_red', 'flower_blue', 'ruin_brick', 'casing', 'torch', 'roof', 'stone', 'chalk', 'chalk_brick', 'sail_red', 'sail_yellow', 'sail_white', 'rust_soil', 'rust_rock', 'nail_iron', 'patina'];
+const PLACEABLE = ['dirt', 'cobble', 'sand', 'log', 'planks', 'brick', 'glass', 'snow', 'lamp', 'flower_red', 'flower_blue', 'ruin_brick', 'casing', 'torch', 'roof', 'stone', 'chalk', 'chalk_brick', 'sail_red', 'sail_yellow', 'sail_white', 'rust_soil', 'rust_rock', 'nail_iron', 'patina', 'slate', 'navy_brick', 'navy_tile', 'amber_window', 'dark_window', 'white_tile', 'mush_cap', 'mush_stem', 'curtain'];
 for (const k of PLACEABLE) { const b = BLOCKS.find(b => b.key === k); add(k, b.name, { block: b.id }); }
 for (const [k, m] of Object.entries(MACHINES)) if (!m.fixed) add(k, m.name, { machine: k, desc: m.desc, price: 10 });
 
@@ -67,6 +67,10 @@ add('great_needle', '돛등의 바늘', { art: ['needle', '#e9dcc0'], price: 0, 
 add('pass', '한낮 통행증', { art: ['plate', '#e9dcc0'], price: 0, max: 1, desc: '정시국의 도장이 찍혀 있다. 쇠못벌을 지나 오라고 적혀 있다.' });
 
 add('cart_ticket', '한낮행 수레표', { art: ['plate', '#f0b860'], price: 0, max: 1, desc: '저울터에서 한낮까지. 뒷면에 누가 작게 적어 두었다. "도착하면 하늘부터 보지 말 것."' });
+add('cart', '수레', { art: ['cart', '#b9824e'], max: 8, price: 30, desc: '레일을 보고 누르면 올라간다. 빈손으로 누르면 올라타고, 맞춤쇠로 누르면 다시 거둔다. 짐칸은 여섯 칸이다.' });
+add('mushroom', '빛버섯', { art: ['berry', '#7fd0e8'], food: { hp: 8, st: 14 }, price: 2, desc: '한낮에서 나는 유일한 먹거리. 조금 밍밍하고 조금 환하다.' });
+add('work_pass', '작업 허가증', { art: ['plate', '#8fb0d8'], price: 0, max: 1, desc: "한낮 정시국 발행. 직업 칸에 '수선공(진짜)'라고 적혀 있다." });
+add('sun_drawing', '해온의 그림', { art: ['board', '#ffd84a'], price: 0, max: 1, desc: '노란 동그라미 하나. 뒷면에 "다음에는 보고 그릴게요."라고 적혀 있다.' });
 add('small_hammer', '정비 담당의 망치', { art: ['axe', '#9fc7bd'], price: 0, max: 1, desc: '아주 작고 아주 오래 쓴 망치. 열두 번 고치고 열두 번 못 고쳤다.' });
 
 // --- 손 제작법: [결과, 개수, 재료, 분류]
@@ -90,6 +94,8 @@ export const RECIPES = [
   ['fan', 1, { copper_plate: 3, cog: 2, planks: 2 }, '동력'], ['flywheel', 1, { iron_plate: 4, cobble: 8, shaft: 1 }, '동력'], ['spinlamp', 1, { glass: 2, copper_plate: 1, sunstone: 1 }, '동력'],
   ['mast', 1, { log: 3, cog: 2, stick: 4 }, '동력'], ['chalk_brick', 4, { chalk: 4 }, '기본'], ['sail_white', 2, { wheat: 4 }, '기본'], ['sail_red', 2, { sail_white: 2, flower_red: 1 }, '기본'], ['sail_yellow', 2, { sail_white: 2, sunstone: 1 }, '기본'],
   ['sunfire', 1, { iron_plate: 2, copper_plate: 2, cobble: 6 }, '동력'], ['crusher', 1, { iron_plate: 6, big_cog: 2, copper_plate: 2 }, '기계'], ['gripper', 1, { iron_plate: 2, cog: 2, copper_plate: 1 }, '물류'], ['patina', 4, { copper_plate: 1, cobble: 4 }, '기본'],
+  ['rail', 8, { iron_ingot: 2, planks: 1 }, '물류'], ['cart', 1, { iron_plate: 2, planks: 6, cog: 2 }, '물류'], ['depot', 1, { iron_plate: 2, cog: 2, planks: 4 }, '물류'], ['signal', 1, { copper_plate: 1, glass: 1, sunstone: 1 }, '물류'],
+  ['sunlamp', 1, { glass: 3, copper_plate: 1, sunstone: 4 }, '기계'], ['slate', 4, { stone: 4 }, '기본'], ['navy_brick', 4, { brick: 4, flower_blue: 1 }, '기본'], ['navy_tile', 4, { roof: 4, flower_blue: 1 }, '기본'], ['white_tile', 4, { chalk_brick: 4 }, '기본'], ['curtain', 2, { sail_white: 2, flower_blue: 1 }, '기본'],
   ['furnace', 1, { cobble: 8 }, '기계'], ['millstone', 1, { cobble: 6, cog: 1 }, '기계'], ['press', 1, { cobble: 4, cog: 2, copper_ingot: 3 }, '기계'],
   ['drill', 1, { copper_plate: 3, cog: 2, planks: 2 }, '기계'], ['assembler', 1, { iron_plate: 4, cog: 4, copper_plate: 2 }, '기계'], ['turret', 1, { iron_plate: 3, cog: 2, copper_plate: 2 }, '기계'],
 ].map(([out, n, need, cat]) => ({ out, n, need, cat }));

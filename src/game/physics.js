@@ -5,7 +5,7 @@ import { SOLID, W } from '../world/world.js';
 export function blockHeight(world, x, y, z) {
   if (x < 0 || z < 0 || x >= W || z >= W) return y < 40 ? 1 : 0;
   const id = world.get(x, y, z); if (!SOLID[id]) return 0;
-  if (id === B.entity) { const t = world.entity(x, y, z)?.type; return t === 'belt' ? 0.5 : t === 'waterwheel' || t === 'windmill' ? 0.99 : 1; }
+  if (id === B.entity) { const t = world.entity(x, y, z)?.type; return t === 'rail' ? 0 : t === 'belt' ? 0.5 : t === 'waterwheel' || t === 'windmill' ? 0.99 : 1; }
   return 1;
 }
 export function hits(world, x, y, z, r, h) {

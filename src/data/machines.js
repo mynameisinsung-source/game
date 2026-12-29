@@ -31,6 +31,15 @@ export const MACHINES = {
   sunfire: { name: '볕돌 화덕', place: 'face', source: true, earned: true, rpm: 16, cap: 420, load: 0, desc: '볕돌을 천천히 태워 돌린다. 물도 바람도 없는 곳에서 쓴다. 벨트로 볕돌을 넣을 수 있다.' },
   crusher: { name: '분쇄기', place: 'face', load: 90, desc: '원석은 세 배의 가루로, 고철은 쇠 원석 둘로 부순다. 앞에 엉킨 고철이 있으면 길을 뚫는다.' },
   gripper: { name: '집게팔', place: 'face', load: 24, desc: '뒤에서 물건을 집어 앞에 놓는다. 한 칸 건너까지 닿고, 땅에 떨어진 것도 줍는다.' },
+  // 4막 한낮
+  rail: { name: '레일', place: 'face', flat: true, desc: '수레가 달리는 길. 이어 놓으면 저절로 굽고, 한 칸 높이는 비탈로 오른다.' },
+  depot: { name: '수레 승강장', place: 'face', load: 16, desc: '앞 레일에 온 수레를 세워 등 뒤의 상자와 짐을 주고받는다. 회전이 들어오면 수레의 태엽을 감아 보낸다.' },
+  signal: { name: '신호 장치', place: 'face', desc: '앞 레일의 수레를, 다음 신호까지 길이 빌 때까지 세워 둔다.' },
+  sunlamp: { name: '햇볕 등', place: 'face', desc: '볕돌을 아주 천천히 태우는 따뜻한 등. 곁에 있으면 체력이 돌아온다.' },
+  streetlamp: { name: '거리 등불', place: 'face', fixed: true, desc: '심지가 다 탄 등. 손으로 켠다.' },
+  brake: { name: '제동 바퀴', place: 'face', fixed: true, desc: '감개를 멈추는 손바퀴. 여러 번 돌려야 잠긴다.' },
+  pin: { name: '시계 빗장', place: 'face', fixed: true, desc: '큰 시계의 톱니에 거는 빗장. 네 번 감으면 걸리고, 십 초 뒤면 도로 튕겨 나온다.' },
+  chained: { name: '사슬에 묶인 헛돌이', place: 'face', fixed: true, desc: '나무 막대 소리에 맞춰 손잡이를 밀고 있다.' },
   // 지역에 붙박인 것 (물건으로 얻을 수 없다)
   bigfan: { name: '옛 바람틀', place: 'face', load: 60, fixed: true, desc: '감개터의 바람길을 여는 큰 바람틀.' },
   signpost: { name: '길목 이정표', place: 'face', fixed: true, desc: '다른 지역으로 가는 길.' },

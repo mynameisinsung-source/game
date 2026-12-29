@@ -2,6 +2,8 @@
 import { bellCount } from '../game/bells.js';
 import { ITEMS } from '../data/items.js';
 import { sfx, note } from './audio.js';
+import { wallNames } from '../data/noon-story.js';
+import { pair } from '../game/hands.js';
 
 const $ = id => document.getElementById(id), STAGE = [0.86, 1.52, 1.17], TOL = 0.045;
 // ---- 종틀: 숨은 빠르기와 내 빠르기를 맞춘다. 가까워지면 두 고리가 저절로 겹친다
@@ -30,3 +32,13 @@ export function bellPanel(ui, n) {
 export function countHTML(g) { const c = bellCount(g); return `<div class="tally big"><span><b>${c.have}</b>모은 종</span><span><b>${c.melt}</b>녹인 종</span><span><b>${c.sold}</b>판 종</span></div>`; }
 // ---- 감김 눈금: 1막이 끝나면 손목에 나타난다. 뜻은 종방에서 알게 된다
 export function gauge(g, el) { const on = g.wound < 12, k = `${on}${g.wound}${g.flags.truth}`; if (el._k === k) return; el._k = k; el.hidden = !on; el.innerHTML = `<i style="--w:${g.wound / 12 * 100}%"></i><b>${g.flags.truth ? '감김' : '손목의 눈금'} ${Math.round(g.wound * 100) / 100}</b>`; }
+// ---- 벽의 이름: 214명이 차례로 지나간다
+export const NAMES_SEC = 21;
+export const namesHTML = () => `<div class="names" style="--s:${NAMES_SEC}s"><div>${wallNames().map(n => `<span>${n}</span>`).join('')}</div></div><div class="next wait" style="--s:${NAMES_SEC}s">눌러서 계속</div>`;
+// ---- 두 보스의 남은 힘과 근무표, 과열된 감개
+export function duoBar(g, el, boss) {
+  const set = (t, k, calm) => { el.hidden = false; const l = el.firstElementChild; if (l.textContent !== t) l.textContent = t; el.classList.toggle('calm', !!calm); el.querySelector('i').style.transform = `scaleX(${Math.max(0, Math.min(1, k))})`; return true; };
+  if (g.heat !== undefined && g.region === 'noon') return set(`감개의 열 · 잠근 바퀴 ${g.prog[3] || 0}/3`, g.heat);
+  if (!boss?.t.duo) return false; const L = pair(g.mobs.list), n = L.filter(m => !m.down); return set(`${n.length > 1 ? `근무 중: ${g.hands?.on === 'smallhand' ? '작은바늘' : '큰바늘'} · 교대까지 ${Math.ceil(g.hands?.t ?? 20)}` : n[0]?.t.name || ''}`, L.reduce((s, m) => s + m.hp, 0) / L.reduce((s, m) => s + m.max, 0));
+}
+export const depotHTML = e => `<h3>이 승강장이 하는 일</h3><div class="row"><button data-mode="in" data-key="mi" class="${e.mode === 'in' ? 'go' : ''}">싣기</button><button data-mode="out" data-key="mo" class="${e.mode === 'out' ? 'go' : ''}">내리기</button></div><p class="need">${e.mode === 'in' ? '등 뒤 상자의 물건을 수레에 싣는다.' : '수레의 짐을 등 뒤 상자에 내린다.'} ${e.rpm ? '떠날 때 수레의 태엽을 감아 준다.' : '회전이 들어오지 않아 수레의 태엽을 감지 못한다.'}</p>`;

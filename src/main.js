@@ -77,7 +77,7 @@ const wire = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometr
 function preview() {
   const { hit, who } = game.target(5), it = game.inv.item; wire.visible = !!hit && !who; if (hit) { const cross = BLOCKS[hit.id].kind === 'cross'; wire.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5); wire.scale.setScalar(cross ? 0.85 : 1); } ghost.visible = arrow.visible = false; if (!hit || who || !it?.machine) return; const s = game.plan(hit, it); if (!s) return;
   if (gk !== it.machine) { gk = it.machine; ghost.clear(); for (const p of MACHINE_MODELS[gk]) { const m = new THREE.Mesh(p.geo ??= p.g.geo(), gMat); m.matrixAutoUpdate = false; p.a?.({ angle: 0, rpm: 0, x: 0, y: 0, z: 0, burn: 0, aim: 0 }, 0, m.matrix); ghost.add(m); } }
-  const e = { type: gk, x: s.x, y: s.y, z: s.z, d: s.d, axis: s.d >> 1 }; ghost.matrixAutoUpdate = false; orient(e, ghost.matrix); gMat.color.set(s.ok ? '#9ff0dc' : '#ff6a5a'); ghost.visible = true; if (MACHINES[gk].place === 'face') { arrow.visible = true; arrow.matrixAutoUpdate = false; orient(e, arrow.matrix); arrow.matrix.elements[13] += 0.65; }
+  const e = { type: gk, x: s.x, y: s.y, z: s.z, d: s.d, axis: s.d >> 1 }; ghost.matrixAutoUpdate = false; orient(e, ghost.matrix); gMat.color.set(s.ok ? '#9ff0dc' : '#ff6a5a'); ghost.visible = true; if (MACHINES[gk].place === 'face' && !MACHINES[gk].flat) { arrow.visible = true; arrow.matrixAutoUpdate = false; orient(e, arrow.matrix); arrow.matrix.elements[13] += 0.65; }
 }
 
 // ---- 퀘스트가 권하는 자리: 빛나는 윤곽

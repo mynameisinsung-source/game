@@ -2,16 +2,17 @@
 import { SCENES as RAW } from './act1.js';
 import { SCENES_B, NPCS_B, QUESTS_B, HINTS_B, GOALS_B } from './baram-story.js';
 import { SCENES_S, NPCS_S, QUESTS_S, HINTS_S, GOALS_S } from './soe-story.js';
+import { SCENES_N, NPCS_N, QUESTS_N, HINTS_N, GOALS_N } from './noon-story.js';
 // 전투 앞뒤로 나뉘는 장면은 반으로 쪼갠다
 const cut = (id, a, b) => ({ steps: RAW[id].steps.slice(a, b).map(s => s.text ? { ...s, text: s.text.replace(/^전투\. /, '') } : s) });
-export const SCENES = { ...RAW, S06a: cut('S06', 0, 3), S06b: cut('S06', 3), S09a: cut('S09', 0, 3), S09b: cut('S09', 4), ...SCENES_B, ...SCENES_S };
+export const SCENES = { ...RAW, S06a: cut('S06', 0, 3), S06b: cut('S06', 3), S09a: cut('S09', 0, 3), S09b: cut('S09', 4), ...SCENES_B, ...SCENES_S, ...SCENES_N };
 export const TITLE = '태엽이 다 풀리기 전에';
 export const WORLD_NAME = '가락지';
 export const NPCS = {
   miller: { name: '배막동', role: '방앗간 주인', model: 'npc_miller', x: 107.5, z: 98.5, idle: ['물소리만 들으면 배가 고파. 물레 소리까지 들려야 배가 부르지.', '밀밭은 마을 남서쪽이야. 베어도 금방 또 자라. 고마운 녀석들이지.', '내가 보면 다 멀쩡해 보인다니까. 그래서 자네를 부른 거고.'] },
   smith: { name: '구월', role: '대장장이', model: 'npc_smith', x: 100.5, z: 90.5, shop: true, idle: ['볼일 있으면 말로 해. 쳐다보지 말고.', '쇠는 거짓말을 안 해. 사람이 하지.', '금 간 종 있으면 가져와. 연장에 섞어 줄 테니.'] },
   kongi: { name: '콩이', role: '장화 신은 아이', model: 'npc_kid', x: 92.5, z: 100.5, scale: 0.72, board: true, idle: ['이 장화 우리 할아버지 거야. 그래서 발이 세 개 들어가!', '딸깍은 잠 안 자? 나도 안 졸려.', '마을 사람들이 부탁할 거 있대!'] },
-  ...NPCS_B, ...NPCS_S,
+  ...NPCS_B, ...NPCS_S, ...NPCS_N,
 };
 export const SHOP = [['bread', 14], ['potion', 30], ['torch', 4], ['sunstone', 6], ['zinc_ingot', 16], ['iron_ingot', 16], ['belt', 8], ['cog', 8], ['cracked_bell', 45], ['copper_armor', 90], ['iron_sword', 80]];
 export const UPGRADE = [1, 2, 3, 5, 8]; // 강화 단계마다 드는 금 간 종
@@ -43,13 +44,13 @@ export const QUESTS = [
   { id: 'boss', title: '물레치기', at: 'ruin', goals: [ev('wake', 'boss', 1, '감개 받침에 열쇠 꽂기'), ev('kill', 'boss', 1, '물레치기의 등 톱니 세 개 멈추기')], xp: 600, coin: 300, end: ['S09b', 'S10'],
     say: [['딸깍', '빵과 물약을 세어 보시겠습니까. 많을수록 좋습니다.']],
     act: { title: '1막 끝', text: ['물레골의 하늘 덮개가 다시 열렸다. 눈금은 열하나 하고 반. 살구색 실은 바람턱 쪽을 가리킨다.'], next: '길목의 이정표에서 2막 바람턱으로 갈 수 있습니다. 물레골에는 언제든 돌아올 수 있고, 감개 받침을 다시 건드리면 물레치기와 또 겨룰 수 있습니다.' } },
-  ...QUESTS_B, ...QUESTS_S,
+  ...QUESTS_B, ...QUESTS_S, ...QUESTS_N,
 ];
-QUESTS_S.at0 = QUESTS.length - QUESTS_S.length;
+QUESTS_N.at0 = QUESTS.length - QUESTS_N.length; QUESTS_S.at0 = QUESTS_N.at0 - QUESTS_S.length;
 export const HINTS = {
   arrive: '배막동 님은 강가 방앗간 앞에 계십니다.', wood: '나무는 맨손으로도 캘 수 있습니다. 돌은 곡괭이가 있어야 합니다.', wheel: '물레 재료는 판자 여덟, 축 하나입니다. 축은 판자와 조약돌로 만듭니다. 강물 바로 위에 놓습니다.',
   belt: '맷돌 앞은 화살표 쪽입니다. 벨트 끝에 상자를 두면 알아서 들어갑니다.', copper: '볕돌 광맥은 마을 남서쪽, 구리 광맥은 남쪽입니다. 지도에 표시해 두었습니다.', night: '해가 지면 옵니다. 도는 기계 쪽으로만 걷습니다. 왜 그런지는 모릅니다.', press: '힘이 모자라면 붉은 글씨가 뜹니다. 물레를 하나 더 이으면 됩니다.',
-  drill: '굴착기를 놓을 때 광맥을 바라보고 놓으면 됩니다.', brass: '조립기를 누르면 만들 물건을 고를 수 있습니다. 쇠와 아연은 구리 곡괭이가 필요합니다.', bugs: '녹벌레는 구리 광맥과 쇠 광맥 둘레에 있습니다. 낮에도 있습니다.', key: '태엽 심장은 놋쇠판, 쇠판, 톱니 둘입니다.', boss: '돌진한 뒤 벽에 부딪히면 비틀거립니다. 등 쪽이 약합니다. 말하고 나니 조금 미안합니다.', ...HINTS_B, ...HINTS_S,
+  drill: '굴착기를 놓을 때 광맥을 바라보고 놓으면 됩니다.', brass: '조립기를 누르면 만들 물건을 고를 수 있습니다. 쇠와 아연은 구리 곡괭이가 필요합니다.', bugs: '녹벌레는 구리 광맥과 쇠 광맥 둘레에 있습니다. 낮에도 있습니다.', key: '태엽 심장은 놋쇠판, 쇠판, 톱니 둘입니다.', boss: '돌진한 뒤 벽에 부딪히면 비틀거립니다. 등 쪽이 약합니다. 말하고 나니 조금 미안합니다.', ...HINTS_B, ...HINTS_S, ...HINTS_N,
 };
 // 수리 수첩: 언제나 쌓이는 장기 목표. k가 없으면 종류를 가리지 않는다. pt는 성장 점수
 export const GOALS = [
@@ -68,5 +69,5 @@ export const GOALS = [
   { id: 'heart', title: '심장을 만드는 손', text: '태엽 심장 20개 만들기', ev: 'made', k: 'precision', n: 20, pt: 2 },
   { id: 'mass', title: '쉬지 않는 공장', text: '기계로 물건 3000개 만들기', ev: 'made', n: 3000, pt: 2 },
   { id: 'sell2', title: '섬의 큰손', text: '교역 상자로 물건 1000개 팔기', ev: 'sold', n: 1000, coin: 1000 },
-  ...GOALS_B, ...GOALS_S,
+  ...GOALS_B, ...GOALS_S, ...GOALS_N,
 ];

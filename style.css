@@ -71,3 +71,10 @@ body.busy #touch,body.busy #cross,body.busy #look{display:none}
 @media(max-width:760px),(max-height:540px){#toasts{top:11%;width:60vw;font-size:13px}#toasts .done{font-size:19px}#toasts .level{font-size:20px}}
 @media(max-width:760px) and (orientation:portrait){#toasts{top:270px;width:80vw}}
 @media(max-height:540px){.tune{height:118px;margin:0}.tune i{width:76px;height:76px;margin:-38px;border-width:5px}[data-tune]{height:36px}.win.small header{margin-bottom:4px}.win.small p{margin:6px 0}}
+
+/* 4막: 벽의 이름 */
+.names{height:min(46vh,300px);overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent)}
+.names>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px 14px;text-align:center;animation:names var(--s) linear forwards}
+.names span{color:#e8e4d8}.names span:nth-child(5){grid-column:span 2}
+@keyframes names{from{transform:translateY(min(40vh,260px))}to{transform:translateY(calc(-100% + min(30vh,200px)))}}
+.next.wait{animation:nextin .5s var(--s) both}@keyframes nextin{from{opacity:0}to{opacity:1}}

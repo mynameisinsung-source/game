@@ -2,6 +2,7 @@
 import { MACHINES, DIR } from '../data/machines.js';
 import { MILL, SMELT, PRESS, CRUSH, FUEL, ASSEMBLE, ITEMS } from '../data/items.js';
 import { BLOCKS, B } from '../data/blocks.js';
+import { shapeRails, stepRails, newCart } from './rails.js';
 import { solve, sourceRpm, FLY_CAP } from './kinetics.js';
 
 const GAP = 0.25, STACK = 32, CHEST = 18;
@@ -23,6 +24,8 @@ export function newMachine(type, x, y, z, d, axis) {
   if (type === 'trade_box') e.sold = 0;
   if (type === 'flywheel') Object.assign(e, { charge: 0, keep: 0 });
   if (type === 'winch') e.wind = 0;
+  if (type === 'depot') e.mode = 'in';
+  if (type === 'sunlamp') { e.burn = 900; e.on = true; e.fuel = {}; }
   return e;
 }
 const add = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; if (o[k] <= 0) delete o[k]; };
@@ -57,7 +60,7 @@ export function accept(ctx, e, k, dir, dry = false) {
     }
     case 'trade_box': if (ITEMS[k].bound || !ITEMS[k].price) return false; if (!dry) { e.sold++; ctx.emit('sold', { k, e }); } return true;
     case 'sorter': case 'splitter': if (e.held) return false; if (!dry) { e.held = k; e.cool = 0.15; } return true;
-    case 'steam_engine': case 'sunfire': if (k !== 'sunstone' || (e.fuel[k] || 0) >= (e.type === 'sunfire' ? 16 : STACK)) return false; if (!dry) add(e.fuel, k); return true;
+    case 'steam_engine': case 'sunfire': case 'sunlamp': if (k !== 'sunstone' || (e.fuel[k] || 0) >= (e.type === 'steam_engine' ? STACK : 16)) return false; if (!dry) add(e.fuel, k); return true;
     case 'furnace': if (k === 'sunstone') { if ((e.fuel[k] || 0) >= STACK) return false; if (!dry) add(e.fuel, k); return true; } // fallthrough
     case 'millstone': case 'press': case 'crusher': if (!SINGLE[e.type][k] || (e.inp[k] || 0) >= STACK) return false; if (!dry) add(e.inp, k); return true;
     case 'assembler': { const need = ASSEMBLE[e.recipe].need[k]; if (!need || (e.inp[k] || 0) >= need * 4) return false; if (!dry) add(e.inp, k); return true; }
@@ -88,8 +91,9 @@ export class Factory {
       key += sourceRpm(world, e) + ',';
     } else if (e.type === 'flywheel') key += e.charge > 0 ? 'f' : '-'; else if (e.type === 'winch') { if (e.wind > 0) e.wind = Math.max(0, e.wind - dt); e.rpm = e.wind > 0 ? 12 : 0; }
     this.lamp = false;
-    if (world.version !== this.version || key !== this.key) { this.version = world.version; this.key = key; this.nets = solve(world); this.ctx.emit('power', {}); }
+    if (world.version !== this.version || key !== this.key) { this.version = world.version; this.key = key; this.nets = solve(world); this.rails = shapeRails(world); this.ctx.emit('power', {}); }
     for (const e of world.entities.values()) { e.angle = (e.angle + (e.rpm || 0) * dt * Math.PI / 30) % (Math.PI * 48); this.step(e, dt); }
+    if (this.rails?.length) stepRails(this.ctx, this.rails, dt * Math.min(1.4, this.bonus), { pull, accept, chestAdd });
   }
   // 분쇄기가 앞의 엉킨 고철을 가까운 것부터 씹어 길을 낸다 (폭 3, 높이 3, 깊이 6)
   chew(e, dt, sp) {
@@ -194,12 +198,13 @@ export class Factory {
         e.keep = Math.abs(e.rpm); e.borrow = e.net.borrow; e.charge = Math.min(1, e.charge + dt / 22); return;
       }
       case 'spinlamp': { const on = !!e.rpm; if (on !== !!e.on && !this.lamp) { this.lamp = true; e.on = on; world.setGlow(e.x, e.y, e.z, on ? 15 : 0); } return; } // 빛 계산이 무거워 한 번에 하나씩
+      case 'sunlamp': { e.burn = Math.max(0, e.burn - dt); if (!e.burn && e.fuel.sunstone) { add(e.fuel, 'sunstone', -1); e.burn = 300; } const on = e.burn > 0; e.rpm = 0; if (on !== !!e.on && !this.lamp) { this.lamp = true; e.on = on; world.setGlow(e.x, e.y, e.z, on ? 15 : 0); } return; }
       case 'turret': if (sp) { e.cool -= dt * sp; if (e.cool <= 0 && ctx.shoot(e)) e.cool = 1.4; } return;
     }
   }
 }
 // 저장용으로 계산값을 뺀 사본
-export const packMachine = ({ net, busy, rpm, light, prey, look, chew, ...e }) => e;
+export const packMachine = ({ net, busy, rpm, light, prey, look, chew, up, red, cart, show, ...e }) => (cart ? { ...e, cart: (({ mat, light, rider, load, ...c }) => c)(cart) } : e);
 // 기계를 떼어 낼 때 나오는 물건들
 export function contents(e) {
   const r = {};
@@ -207,5 +212,6 @@ export function contents(e) {
   for (const s of e.slots || []) if (s) add(r, s.k, s.n);
   for (const o of [e.inp, e.out, e.fuel]) for (const k in o || {}) add(r, k, o[k]);
   if (e.held) add(r, e.held);
+  if (e.cart) { add(r, 'cart'); for (const s of e.cart.slots) if (s) add(r, s.k, s.n); }
   return r;
 }

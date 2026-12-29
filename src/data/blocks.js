@@ -67,5 +67,21 @@ add('junk', '엉킨 고철', { ...rock(40, 3), drop: 'scrap' }); // 분쇄기는
 add('bell_shelf', '종 선반', { hard: Infinity, drop: null, tiles: { top: 'planks', side: 'bell_shelf', bottom: 'planks' } });
 add('rustgrass', '마른 풀', { ...cross, drop: null });
 
+// 4막 한낮
+add('night_grass', '밤 풀밭', { hard: 0.7, drop: 'dirt', tiles: { top: 'night_top', side: 'night_side', bottom: 'dirt' } });
+add('slate', '검은 포석', rock(2.2, 1));
+add('navy_brick', '남색 벽돌', rock(2.4, 1));
+add('navy_tile', '남색 기와', rock(1.8, 1));
+add('amber_window', '불 켜진 창', { ...rock(1.2, 1), light: 9 });
+add('dark_window', '불 꺼진 창', rock(1.2, 1));
+add('white_tile', '흰 타일', rock(2.4, 1));
+add('mush_cap', '빛버섯 갓', { hard: 0.4, light: 8 });
+add('mush_stem', '빛버섯 대', { hard: 0.5 });
+add('glowshroom', '작은 빛버섯', { ...cross, light: 6, regrow: 'glowshroom', drop: 'mushroom' });
+add('curtain', '남색 커튼', { hard: 0.5 });
+add('name_wall', '이름이 새겨진 벽', { hard: Infinity, drop: null, tiles: { top: 'white_tile', side: 'name_wall', bottom: 'white_tile' } });
+add('iron_gate', '잠긴 철문', { hard: Infinity, drop: null });
+add('slogan', "표어 '오늘도 안전하게.'", { hard: Infinity, drop: null, tiles: { top: 'white_tile', side: 'slogan', bottom: 'white_tile' } });
+
 export const BLOCKS = list;
 export const B = Object.fromEntries(list.map(b => [b.key, b.id]));

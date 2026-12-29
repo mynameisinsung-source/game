@@ -17,6 +17,7 @@ export function connects(e, d) {
     case 'mast': return d !== 2;
     case 'lift': return d !== e.d;
     case 'crusher': return d !== e.d && d !== 2;
+    case 'depot': return d !== e.d && d !== 2;
     case 'sunfire': case 'gripper': return d !== 2;
     case 'steam_engine': return d === e.d || d === (e.d ^ 1);
     default: return isKinetic(e.type);

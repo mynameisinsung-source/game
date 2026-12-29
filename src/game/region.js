@@ -4,12 +4,15 @@ import { SOLID, idx } from '../world/world.js';
 import { PLACES, generate } from '../world/worldgen.js';
 import { BARAM, BARAM_FIXED, generateBaram } from '../world/baram.js';
 import { SOE, SOE_FIXED, generateSoe } from '../world/soe.js';
+import { NOON, NOON_FIXED, generateNoon } from '../world/noon.js';
+import { cartRide } from './noon.js';
 import { sfx } from '../ui/audio.js';
 
 export const REGIONS = {
   mul: { name: '물레골', act: '1막', desc: '강가 방앗간 마을. 물이 흔하고 들이 넓다.', places: PLACES, gen: 2, make: generate, fixed: [['signpost', 97, 0, 115, 5]] },
   baram: { name: '바람턱', act: '2막', desc: '두 동강 난 흰 벼랑. 낮밤이 깜빡이고, 낮에만 바람이 분다.', places: BARAM, gen: 1, make: generateBaram, fixed: BARAM_FIXED, open: 'road' },
-  soe: { name: '쇠못벌', act: '3막', desc: '거대한 못과 팔이 꽂힌 붉은 벌판. 언제나 해 질 녘이고, 종을 무게로 판다.', places: SOE, gen: 1, make: generateSoe, fixed: SOE_FIXED, open: 'dusk', dusk: 0.752 },
+  soe: { name: '쇠못벌', act: '3막', desc: '거대한 못과 팔이 꽂힌 붉은 벌판. 언제나 해 질 녘이고, 종을 무게로 판다.', places: SOE, gen: 1, make: generateSoe, fixed: SOE_FIXED, open: 'dusk', dusk: 0.752, sky: '해 질 녘', nap: '해가 지지도 뜨지도 않아 눈만 붙였다. 체력이 돌아왔다', hush: 18, safe: 17 },
+  noon: { name: '한낮', act: '4막', desc: '덮개가 9년째 닫힌 도시. 등불 수만 개가 켜져 있고, 수레길이 도시를 돈다.', places: NOON, gen: 1, make: generateNoon, fixed: NOON_FIXED, open: 'firstcart', dusk: 0.955, sky: '9년째 밤', nap: '아침을 기다리지 않고 눈을 붙였다. 체력이 돌아왔다', hush: 60, safe: 56 },
 };
 // ---- 바람: 바람개비와 골짜기 바람이 미는 범위
 export function airColumns(g) {
@@ -46,6 +49,7 @@ export function ride(g, e) {
   g.player.ride = { a: e, b: best[0], l: best[1], t: 0 }; g.swing = 1; sfx('machine');
 }
 export function rideStep(g, dt) {
+  if (g.player.ride.cart) return cartRide(g, dt);
   const p = g.player, r = p.ride, w = g.world, sp = 9; r.t = Math.min(1, r.t + dt * sp / r.l); const k = r.t, sag = Math.sin(k * Math.PI) * Math.min(3, r.l * 0.06), at = q => r.a[q] + (r.b[q] - r.a[q]) * k + 0.5; p.vx = p.vy = p.vz = 0; p.ground = false; p.x = at('x'); p.z = at('z'); p.y = at('y') + TOP - 2.5 - sag;
   if (Math.random() < dt * 14) g.particles.add(p.x, p.y + 2.1, p.z, { col: '#ffd35c', glow: 1, g: 6, vx: (Math.random() - 0.5) * 2, vz: (Math.random() - 0.5) * 2, life: 0.4 }); if ((r.s = (r.s || 0) - dt) < 0) { r.s = 0.3; sfx('click'); }
   if (k < 1) return; const b = r.b, dx = Math.sign(Math.round((b.x - r.a.x) / r.l * 1.4)), dz = Math.sign(Math.round((b.z - r.a.z) / r.l * 1.4)); p.ride = null; let spot = [b.x, b.y + 1, b.z];

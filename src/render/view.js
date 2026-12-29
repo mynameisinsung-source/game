@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { MACHINE_MODELS, CHARACTERS, MODEL_FILES, orient } from './models.js';
 import { MACHINES, DIR } from '../data/machines.js';
+import { cartPos } from '../machines/rails.js';
 import { lit, shared } from './materials.js';
 import { atlas, CELL, COLS } from './icons.js';
 
@@ -14,6 +15,7 @@ const glb = {};
 const relit = (mode, s, geo) => lit(mode, { color: s.color?.clone().multiplyScalar(s.userData?.boost || 1), map: s.map || null, vertexColors: !!geo.attributes.color, side: s.side, transparent: s.transparent, opacity: s.opacity, alphaTest: s.alphaTest, emissive: s.emissive?.clone(), emissiveMap: s.emissiveMap || null, emissiveIntensity: s.emissiveIntensity ?? 1 }, { plain: !!s.map });
 // 조각을 자기 자리를 중심으로 돌린다
 const pivot = (node, axis, k) => { const c = node.getWorldPosition(new THREE.Vector3()), off = Math.hypot(axis === 'x' ? 0 : c.x, c.y, axis === 'x' ? c.z : 0) > 0.005, back = new THREE.Matrix4(); if (axis === 'x') c.x = 0; else c.z = 0; back.makeTranslation(-c.x, -c.y, -c.z); return (e, t, m) => { axis === 'x' ? m.makeRotationX(e.angle * k) : m.makeRotationZ(e.angle * k); if (off) { m.setPosition(c.x, c.y, c.z); m.multiply(back); } }; };
+const wheel = p => { const f = pivot(p, 'x', 1), q = {}; return (e, t, m) => { e.show = (e.show || 0) + ((e.turn || 0) * 1.3 - (e.show || 0)) * 0.12; q.angle = e.show; f(q, t, m); }; }; // 제동 바퀴
 export async function loadModels(set = 'hi', progress = () => {}) {
   const entries = MODEL_FILES.map(k => [k, `assets/models/${set}/${k}.glb`]); let done = 0; if (!entries.length) return;
   const { GLTFLoader, cloneSkinned } = await import('../../vendor/gltf.min.js'), L = new GLTFLoader(), bitmap = globalThis.createImageBitmap; globalThis.createImageBitmap = undefined; // blob: 주소를 fetch 하지 못하는 화면에서도 그림을 읽게 한다
@@ -22,7 +24,7 @@ export async function loadModels(set = 'hi', progress = () => {}) {
       const f = await L.loadAsync(url); glb[k] = { ...f, clone: () => cloneSkinned(f.scene) };
       if (MACHINE_MODELS[k]) { // 노드 이름: spin_ 은 X축으로 돌고, part숫자_ 는 임시 도형의 같은 번호 조각처럼 움직이고, 나머지는 고정된다
         f.scene.updateMatrixWorld(true); const parts = [], old = MACHINE_MODELS[k], mats = new Map();
-        f.scene.traverse(o => { if (!o.isMesh) return; let a = null; for (let p = o; p; p = p.parent) { const n = /^part(\d+)_/.exec(p.name); if (n) { a = k === 'mast' ? pivot(p, 'z', 2) : old[n[1]]?.a || null; break; } if (p.name.startsWith('spin_')) { a = pivot(p, 'x', { fan: 6, winch: 3 }[k] || (/B$/.test(p.name) ? -1 : 1)); break; } }
+        f.scene.traverse(o => { if (!o.isMesh) return; let a = null; for (let p = o; p; p = p.parent) { const n = /^part(\d+)_/.exec(p.name); if (n) { a = k === 'mast' ? pivot(p, 'z', 2) : k === 'brake' ? wheel(p) : old[n[1]]?.a || null; break; } if (/^axle/.test(p.name)) { a = pivot(p, 'z', -1); break; } if (p.name.startsWith('spin_')) { a = pivot(p, 'x', { fan: 6, winch: 3 }[k] || (/B$/.test(p.name) ? -1 : 1)); break; } }
           if (!mats.has(o.material)) mats.set(o.material, { mat: relit('inst', o.material, o.geometry), flat: new THREE.MeshLambertMaterial({ color: o.material.color.clone().multiplyScalar(o.material.userData.boost || 1), map: o.material.map, vertexColors: !!o.geometry.attributes.color }) }); // flat: 아이콘과 손에 든 모습
           parts.push({ geo: o.geometry.clone().applyMatrix4(o.matrixWorld), ...mats.get(o.material), a }); });
         if (parts.length) MACHINE_MODELS[k] = parts;
@@ -50,18 +52,21 @@ export class MachineView {
       for (const e of w.entities.values()) { if (Math.abs(e.x - px) > range || Math.abs(e.z - pz) > range) continue; (by[e.type] ||= []).push(e); let s = 0, b = 0; for (const [a, c, d] of [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 0, 0]]) { const l = w.lightAt(e.x + a, e.y + c, e.z + d); s = Math.max(s, l >> 4); b = Math.max(b, l & 15); } e.light = [s / 15, b / 15]; e.mat ||= new THREE.Matrix4(); orient(e, e.mat); }
       this.fresh = true;
     }
+    const carts = by.cart ||= []; carts.length = 0; for (const e of by.rail || []) if (e.cart) carts.push(e.cart); by.cargo = carts; for (const e of by.rail || []) if (e.cart) this.seat(e, e.cart, dt);
     for (const k in by) {
-      const list = by[k], parts = MACHINE_MODELS[k];
+      const list = by[k], live = k === 'cart' || k === 'cargo', parts = MACHINE_MODELS[k];
       const pools = this.pools[k] ||= parts.map(p => new Pool(this.scene, p.geo ??= p.g.geo(), p.mat || this.mat));
       parts.forEach((p, i) => {
         const pool = pools[i]; if (list.length > pool.cap) { pool.grow(list.length); this.fresh = true; } if (!pool.mesh) return;
-        pool.mesh.count = list.length; if (!p.a && !this.fresh) return;
-        list.forEach((e, j) => { if (p.a) { tmp.identity(); p.a(e, time, tmp); tmp2.multiplyMatrices(e.mat, tmp); pool.mesh.setMatrixAt(j, tmp2); } else pool.mesh.setMatrixAt(j, e.mat); if (this.fresh) pool.aL.setXY(j, ...e.light); });
-        pool.mesh.instanceMatrix.needsUpdate = true; if (this.fresh) pool.aL.needsUpdate = true;
+        pool.mesh.count = list.length; if ((!p.a || p.still) && !live && !this.fresh) return;
+        list.forEach((e, j) => { if (p.a) { tmp.identity(); p.a(e, time, tmp); tmp2.multiplyMatrices(e.mat, tmp); pool.mesh.setMatrixAt(j, tmp2); } else pool.mesh.setMatrixAt(j, e.mat); if (this.fresh || live) pool.aL.setXY(j, ...e.light); });
+        pool.mesh.instanceMatrix.needsUpdate = true; if (this.fresh || live) pool.aL.needsUpdate = true;
       });
     }
     this.fresh = false;
   }
+  // 레일 위 수레의 자리와 기울기. 바퀴는 달린 만큼 돈다
+  seat(e, c, dt) { if (c.X === undefined) { const q = cartPos(e, c); Object.assign(c, { X: q.x, Y: q.y, Z: q.z, yaw: q.yaw, tilt: q.tilt }); } const y = c.Y + 0.52 + (c.tilt ? 0.1 : 0); c.mat ||= new THREE.Matrix4(); c.mat.makeRotationY(c.yaw - Math.PI / 2).multiply(tmp.makeRotationZ(c.tilt * Math.PI / 4)); c.mat.setPosition(c.X, y, c.Z); c.angle = ((c.angle || 0) + c.v * dt * 5) % 6.2832; c.light = e.light; c.load = c.slots.some(Boolean); }
   swap(world) { this.world = world; this.version = -1; this.t = 0; }
 }
 // 줄기둥 사이에 걸린 줄, 하늘의 찢어진 밤덮개, 접는 연

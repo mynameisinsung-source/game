@@ -17,7 +17,7 @@ const lin = c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const tris = d => d.getRoot().listMeshes().reduce((s, m) => s + m.listPrimitives().reduce((a, p) => a + (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3, 0), 0);
 // 게임에는 반사가 없어서 쇠붙이가 어둡게 보인다. 그만큼 밝힌다.
 const metal = m => (/brass|gold/i.test(m.getName()) ? 1.75 : /copper|iron|steel|metal/i.test(m.getName()) ? 1.5 : 1);
-const GOAL = { hi: { machine: 9000, char: 42000, boss: 60000 }, lite: { machine: 1300, char: 9000, boss: 14000 } }, ERR = { hi: 0.0015, lite: 0.02, char: 0.0025 };
+const GOAL = { hi: { machine: 9000, char: 42000, boss: 60000 }, lite: { machine: 1300, char: 9000, boss: 14000 } }, MANY = /^(steam_pipe|shaft|cog|big_cog|belt|gearbox|mirror)$/, ERR = { hi: 0.0015, lite: 0.02, char: 0.0025 };
 
 for (const mode of ['hi', 'lite']) {
   const out = path.join(dst, mode); fs.mkdirSync(out, { recursive: true }); let sum = 0;
@@ -39,8 +39,8 @@ for (const mode of ['hi', 'lite']) {
       for (const mesh of R.listMeshes()) { const by = new Map(); for (const p of mesh.listPrimitives()) { const k = p.getMaterial(); by.set(k, [...(by.get(k) || []), p]); } for (const [, ps] of by) if (ps.length > 1) { const j = joinPrimitives(ps); ps.forEach(p => mesh.removePrimitive(p)); mesh.addPrimitive(j); } }
     }
     await d.transform(dedup({ keepUniqueNames: true }), resample(), weld());
-    const goal = GOAL[mode][/^(boss|sail|heap|bighand|smallhand|nureum)$/.test(key) ? 'boss' : skin ? 'char' : 'machine'], ratio = Math.min(1, goal / tris(d));
-    if (ratio < 1) for (const mesh of R.listMeshes()) for (const p of mesh.listPrimitives()) simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio, error: skin ? ERR.char : ERR[mode] });
+    const goal = GOAL[mode][/^(boss|sail|heap|bighand|smallhand|nureum)$/.test(key) ? 'boss' : skin ? 'char' : 'machine'] * (mode === 'hi' && MANY.test(key) ? 0.4 : 1), ratio = Math.min(1, goal / tris(d));
+    if (ratio < 1) for (const mesh of R.listMeshes()) for (const p of mesh.listPrimitives()) simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio, error: skin ? ERR.char : mode === 'hi' && MANY.test(key) ? 0.006 : ERR[mode] });
     await d.transform(quantize({ pattern: /^(NORMAL|COLOR|JOINTS|WEIGHTS)/, quantizeNormal: 8, quantizeColor: 8, quantizeWeight: 8 }), prune({ keepLeaves: true, keepExtras: true, keepAttributes: true }));
     await io.write(path.join(out, f), d); const kb = fs.statSync(path.join(out, f)).size / 1024; sum += kb; console.log(mode, key.padEnd(13), before, '→', Math.round(tris(d)), `${kb | 0}KB`);
   }

@@ -28,7 +28,7 @@ export const DRAFTS = [70, 122, 156].map(z => ({ x: chasmX(z) + (z === 122 ? -4 
 export const BARAM_FIXED = [
   ['signpost', 162, G + 1, 98, 1], ['mast', 85, G + 1, 104, 0], ['lockbox', 36, G + 1, 126, 0], ['recorder', 95, F + 1, 138, 0],
   ['bigfan', TX - 3, F + 1, TZ, 2], ['bigfan', TX + 3, 27, TZ, 2], ['bigfan', TX - 3, 39, TZ, 2],
-  ['winch', TX + 9, 51, TZ, 1], ['winch', TX - 9, 51, TZ, 0], ['winch', TX, 51, TZ + 9, 5], ['winch', TX, 51, TZ - 9, 4],
+  ['winder', TX + 5, 51, TZ - 5, 0], ['winch', TX + 9, 51, TZ, 1], ['winch', TX - 9, 51, TZ, 0], ['winch', TX, 51, TZ + 9, 5], ['winch', TX, 51, TZ - 9, 4],
 ];
 const smooth = (a, b, t) => { t = Math.min(1, Math.max(0, (t - a) / (b - a))); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
 // 골짜기 가장자리까지의 거리. 음수면 골짜기 안

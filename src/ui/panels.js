@@ -3,21 +3,22 @@ import { bellCount } from '../game/bells.js';
 import { ITEMS } from '../data/items.js';
 import { sfx, note } from './audio.js';
 import { wallNames } from '../data/noon-story.js';
+import { ROSTER } from '../data/axle-story.js';
 import { HOLD } from '../game/salt.js';
 import { pair } from '../game/hands.js';
 
 const $ = id => document.getElementById(id), STAGE = [0.86, 1.52, 1.17], TOL = 0.045;
 // ---- 종틀: 숨은 빠르기와 내 빠르기를 맞춘다. 가까워지면 두 고리가 저절로 겹친다
 export const tune = {
-  open(ui) { ui.tn = { i: 0, v: 1, pa: 0, pb: 0.5, hold: 0 }; ui.show('tune'); },
-  html(ui) { const T = ui.tn; return `<div class="win small">${ui.head('종의 떨림')}<p>종이 저마다의 빠르기로 떨린다. 손잡이를 밀어 두 고리가 같이 숨 쉬게 맞춘다.</p><div class="tune"><i id="tA"></i><i id="tB"></i><b id="tN">${T.i + 1} / ${STAGE.length}</b></div><input type="range" data-tune min="0.6" max="1.8" step="0.01" value="${T.v}" aria-label="떨림의 빠르기"><div class="tunetip"><span>느리게</span><span id="tS"></span><span>빠르게</span></div><div class="gauge"><i id="tH"></i></div></div>`; },
+  open(ui, o) { ui.tn = { title: '종의 떨림', text: '종이 저마다의 빠르기로 떨린다. 손잡이를 밀어 두 고리가 같이 숨 쉬게 맞춘다.', stages: STAGE, then: () => ui.g.emit('tune', {}), ...o, i: 0, v: 1, pa: 0, pb: 0.5, hold: 0 }; ui.show('tune'); },
+  html(ui) { const T = ui.tn; return `<div class="win small">${ui.head(T.title)}<p>${T.text}</p><div class="tune"><i id="tA"></i><i id="tB"></i><b id="tN">${T.i + 1} / ${T.stages.length}</b></div><input type="range" data-tune min="0.6" max="1.8" step="0.01" value="${T.v}" aria-label="떨림의 빠르기"><div class="tunetip"><span>느리게</span><span id="tS"></span><span>빠르게</span></div><div class="gauge"><i id="tH"></i></div></div>`; },
   frame(ui, dt) {
-    const T = ui.tn, el = document.querySelector('[data-tune]'); if (!el || !$('tA')) return; T.v = +el.value; const goal = STAGE[T.i], off = T.v - goal, near = Math.abs(off) < TOL, a0 = T.pa, b0 = T.pb;
+    const T = ui.tn, el = document.querySelector('[data-tune]'); if (!el || !$('tA')) return; T.v = +el.value; const goal = T.stages[T.i], off = T.v - goal, near = Math.abs(off) < TOL, a0 = T.pa, b0 = T.pb;
     T.pa += dt * goal; T.pb += dt * T.v; if (near) { const d = ((T.pa - T.pb) % 1 + 1.5) % 1 - 0.5; T.pb += d * Math.min(1, dt * 5); }
     if ((T.pa | 0) !== (a0 | 0)) note(0, 0.16); if ((T.pb | 0) !== (b0 | 0)) note(near ? 0 : 1, 0.12);
     const s = p => 1 + Math.exp(-(((p % 1) + 1) % 1) * 5) * 0.34; $('tA').style.transform = `scale(${s(T.pa)})`; $('tB').style.transform = `scale(${s(T.pb) * 0.74})`; $('tB').classList.toggle('near', near);
     T.hold = near ? T.hold + dt : Math.max(0, T.hold - dt * 2); $('tH').style.width = `${Math.min(1, T.hold / 2.4) * 100}%`; const say = near ? '겹친다. 그대로.' : Math.abs(off) < 0.16 ? '거의 겹친다' : off > 0 ? '내 쪽이 급하다' : '내 쪽이 늦다'; if ($('tS').textContent !== say) $('tS').textContent = say;
-    if (T.hold >= 2.4) { T.i++; T.hold = 0; sfx('ring'); if (T.i >= STAGE.length) { ui.close(); ui.g.emit('tune', {}); } else $('tN').textContent = `${T.i + 1} / ${STAGE.length}`; }
+    if (T.hold >= 2.4) { T.i++; T.hold = 0; sfx('ring'); if (T.i >= T.stages.length) { ui.close(); T.then(); } else $('tN').textContent = `${T.i + 1} / ${T.stages.length}`; }
   },
 };
 // ---- 종을 다루는 사람들
@@ -34,7 +35,8 @@ export function countHTML(g) { const c = bellCount(g); return `<div class="tally
 // ---- 감김 눈금: 1막이 끝나면 손목에 나타난다. 뜻은 종방에서 알게 된다
 export function gauge(g, el) { const on = g.wound < 12, k = `${on}${g.wound}${g.flags.truth}`; if (el._k === k) return; el._k = k; el.hidden = !on; el.innerHTML = `<i style="--w:${g.wound / 12 * 100}%"></i><b>${g.flags.truth ? '감김' : '손목의 눈금'} ${Math.round(g.wound * 100) / 100}</b>`; }
 // ---- 벽의 이름: 214명이 차례로 지나간다
-export const NAMES_SEC = 21;
+export const NAMES_SEC = 21, ROSTER_SEC = 34;
+export const rosterHTML = () => `<div class="names roster" style="--s:${ROSTER_SEC}s"><div><b>근무표</b>${ROSTER.map(n => `<span>${n}</span>`).join('')}<b>이음, 내일 점심 전 한 끼</b></div></div><div class="next wait" style="--s:${ROSTER_SEC}s">눌러서 계속</div>`;
 export const namesHTML = () => `<div class="names" style="--s:${NAMES_SEC}s"><div>${wallNames().map(n => `<span>${n}</span>`).join('')}</div></div><div class="next wait" style="--s:${NAMES_SEC}s">눌러서 계속</div>`;
 // ---- 두 보스의 남은 힘과 근무표, 과열된 감개
 export function duoBar(g, el, boss) {

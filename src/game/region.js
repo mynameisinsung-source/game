@@ -6,15 +6,17 @@ import { BARAM, BARAM_FIXED, generateBaram } from '../world/baram.js';
 import { SOE, SOE_FIXED, generateSoe } from '../world/soe.js';
 import { NOON, NOON_FIXED, generateNoon } from '../world/noon.js';
 import { SALT, SALT_FIXED, generateSalt } from '../world/salt.js';
+import { AXLE, AXLE_FIXED, generateAxle } from '../world/axle.js';
 import { cartRide } from './noon.js';
 import { sfx } from '../ui/audio.js';
 
 export const REGIONS = {
-  mul: { name: '물레골', act: '1막', desc: '강가 방앗간 마을. 물이 흔하고 들이 넓다.', places: PLACES, gen: 2, make: generate, fixed: [['signpost', 97, 0, 115, 5]] },
+  mul: { name: '물레골', act: '1막', desc: '강가 방앗간 마을. 물이 흔하고 들이 넓다.', places: PLACES, gen: 2, make: generate, fixed: [['signpost', 97, 0, 115, 5], ['winder', 51, 31, 58, 4]] },
   baram: { name: '바람턱', act: '2막', desc: '두 동강 난 흰 벼랑. 낮밤이 깜빡이고, 낮에만 바람이 분다.', places: BARAM, gen: 1, make: generateBaram, fixed: BARAM_FIXED, open: 'road' },
   soe: { name: '쇠못벌', act: '3막', desc: '거대한 못과 팔이 꽂힌 붉은 벌판. 언제나 해 질 녘이고, 종을 무게로 판다.', places: SOE, gen: 1, make: generateSoe, fixed: SOE_FIXED, open: 'dusk', dusk: 0.752, sky: '해 질 녘', nap: '해가 지지도 뜨지도 않아 눈만 붙였다. 체력이 돌아왔다', hush: 18, safe: 17 },
   noon: { name: '한낮', act: '4막', desc: '덮개가 9년째 닫힌 도시. 등불 수만 개가 켜져 있고, 수레길이 도시를 돈다.', places: NOON, gen: 1, make: generateNoon, fixed: NOON_FIXED, open: 'firstcart', dusk: 0.955, sky: '9년째 밤', nap: '아침을 기다리지 않고 눈을 붙였다. 체력이 돌아왔다', hush: 60, safe: 56 },
   salt: { name: '볕받이', act: '5막', desc: '12년째 정오인 소금과 유리의 사막. 떨어진 덮개 조각 밑에 소리 없는 마을이 있다.', places: SALT, gen: 1, make: generateSalt, fixed: SALT_FIXED, open: 'saltroad', dusk: 0.5, sky: '12년째 정오', nap: '그늘에서 눈을 붙였다. 일어나 보니 그대로 정오다. 체력이 돌아왔다', hush: 0, safe: 34 },
+  axle: { name: '굴대', act: '6막', desc: '다섯 다리가 모이는 검은 기둥. 맨 아래에서 세상의 태엽이 풀리고 있다.', places: AXLE, gen: 1, make: generateAxle, fixed: AXLE_FIXED, open: 'axleroad', dusk: 0.77, sky: '멎기 직전의 저녁', nap: '모닥불 곁에서 눈을 붙였다. 체력이 돌아왔다', hush: 0, safe: 40 },
 };
 // ---- 바람: 바람개비와 골짜기 바람이 미는 범위
 export function airColumns(g) {

@@ -11,6 +11,7 @@ import { Factory, newMachine, contents, accept, packMachine } from '../machines/
 import { isKinetic } from '../machines/kinetics.js';
 import { useMachine, noonStep, freeAll, openTower } from './noon.js';
 import { useSalt, saltStep, saltNoise, spot, lightGates } from './salt.js';
+import { useAxle, axleStep, seatTalk, holds, earned } from './axle.js';
 import { Inventory } from './inventory.js';
 import { Player, xpFor } from './player.js';
 import { Mobs } from './mobs.js';
@@ -26,7 +27,7 @@ const near_ = (g, x, y, z) => !BLOCKS[g.world.get(x, y, z)].solid && !!SOLID[g.w
 export class Game {
   constructor({ scene, sky, particles }) { Object.assign(this, { scene, sky, particles, listeners: {}, drops: [], dropId: 0, time: 0, clock: 0.36, shake: 0, stop: 0, slow: 0, combo: 0, comboT: 0, flags: {}, qi: 0, prog: [], growing: [], rot: 0, mining: null, cool: 0, swing: 0, barkT: {}, done: false, stats: { made: 0, sold: 0 }, order: null, tally: {}, region: 'mul', away: {}, columns: [], ropes: [] }); }
   // 감김 눈금: 태엽이 얼마나 남았는지
-  get wound() { const f = this.flags; if (f.salt) return 10.5; if (f.freed) return 10.75; const i = QUESTS.findIndex(q => q.id === 'heap'); return f.soe ? 11.25 : this.qi >= i ? 11 : this.qi > QUESTS.findIndex(q => q.id === 'boss') ? 11.5 : 12; }
+  get wound() { const f = this.flags; if (f.healed) return 12; if (f.salt) return 10.5; if (f.freed) return 10.75; const i = QUESTS.findIndex(q => q.id === 'heap'); return f.soe ? 11.25 : this.qi >= i ? 11 : this.qi > QUESTS.findIndex(q => q.id === 'boss') ? 11.5 : 12; }
   on(e, f) { (this.listeners[e] ||= []).push(f); }
   emit(e, d) { this.track(e, d); if (this.quiet) return; for (const f of this.listeners[e] || []) f(d); }
   toast(t, c) { this.emit('toast', { t, c }); }
@@ -156,7 +157,7 @@ export class Game {
     if (hit && fresh) {
       const e = hit.id === B.entity ? this.world.entity(hit.x, hit.y, hit.z) : null;
       if (e && !sneak) {
-        if (useMachine(this, e, it) || useSalt(this, e, it)) return;
+        if (useMachine(this, e, it) || useAxle(this, e, it) || useSalt(this, e, it)) return;
         if (it?.key === 'wrench' && !e.fixed) return this.turn(e);
         if (e.type === 'mast') return ride(this, e);
         if (e.type === 'crank' || e.type === 'winch') { this.swing = 1; sfx('machine'); e.wind = Math.min(20, (e.wind || 0) + 6); return; }
@@ -202,9 +203,9 @@ export class Game {
   turret(e) { const m = this.mobs.nearest(e.x + 0.5, e.y + 0.7, e.z + 0.5, 11); if (!m) { e.aim = undefined; return false; } const x = e.x + 0.5, y = e.y + 0.75, z = e.z + 0.5, dx = m.x - x, dz = m.z - z, dy = m.y + m.h * 0.5 - y, d = Math.hypot(dx, dz) || 1; if (this.world.raycast({ x: x + dx / d * 0.75, y, z: z + dz / d * 0.75 }, { x: dx / d, y: dy / d, z: dz / d }, d - 1.2, (id, a, b, c) => SOLID[id] && !(a === e.x && c === e.z))) return false; const base = { 0: 0, 1: Math.PI, 4: -Math.PI / 2, 5: Math.PI / 2 }[e.d] || 0; e.aim = Math.atan2(-dz, dx) - base; this.mobs.shoot(x + dx / d * 0.75, y, z + dz / d * 0.75, m.x, m.y + m.h * 0.5, m.z, 26, 9 + this.player.stats.frame * 1.5, false); return true; }
 
   // ---- 사람과 이야기
-  scene_(ids, then) { this.talking = true; const list = [ids].flat().filter(Boolean); this.emit('dialog', { steps: list.flatMap(i => typeof i === 'string' ? SCENES[i].steps : [i]), then: () => { this.talking = false; then?.(); } }); }
+  scene_(ids, then) { this.talking = true; const list = [ids].flat().filter(Boolean); this.emit('dialog', { steps: list.flatMap(i => typeof i === 'string' ? SCENES[i].steps : [i]).filter(s => holds(this, s.if)), then: () => { this.talking = false; then?.(); } }); }
   say(lines, then) { if (lines?.length) this.emit('dialog', { steps: lines.map(([s, t]) => s ? { type: 'line', speaker: s, text: t } : { type: 'action', text: t }), then }); else then?.(); }
-  talk(n) { sfx('click'); const q = this.quest, extra = q?.talk?.[n.id], gi = q ? q.goals.findIndex(g => g.ev === 'talk' && g.k === n.id) : -1, early = q?.seq && gi > 0 && q.goals.some((g, i) => i < gi && this.prog[i] < g.n), need = q?.needs?.[n.id]; if (n.region && extra && early) { this.emit('npc', { n, line: need?.[1] || n.idle[0] }); return; }
+  talk(n) { sfx('click'); if (seatTalk(this, n)) return; const q = this.quest, extra = q?.talk?.[n.id], gi = q ? q.goals.findIndex(g => g.ev === 'talk' && g.k === n.id) : -1, early = q?.seq && gi > 0 && q.goals.some((g, i) => i < gi && this.prog[i] < g.n), need = q?.needs?.[n.id]; if (n.region && extra && early) { this.emit('npc', { n, line: need?.[1] || n.idle[0] }); return; }
     if (extra && need && !this.flags['heard' + extra]) { if (!this.inv.remove(need[0], 1)) { this.emit('npc', { n, line: need[1] }); return; } this.emit('inv', {}); }
     if (extra && !this.flags['heard' + extra]) { this.flags['heard' + extra] = 1; this.scene_(extra, () => { q.after?.[n.id]?.(this); this.emit('talk', { k: n.id }); }); return; } const first = q?.goals.some((g, i) => g.ev === 'talk' && g.k === n.id && this.prog[i] < 1); if (first) { this.emit('talk', { k: n.id }); return; } this.emit('npc', { n, line: n.idle[(Math.random() * n.idle.length) | 0] }); }
   pal() { sfx('click'); if (!this.flags.pal) { if (this.quest?.id !== 'find') { this.toast('…딸깍. 돌 밑에서 소리가 난다.'); return; } this.flags.pal = 1; sfx('ring'); this.emit('find', { k: 'pal' }); return; } const h = this.quest && HINTS[this.quest.id]; this.emit('bark', { who: '딸깍', t: h || '아무것도 안 하고 계십니다. 잘하고 계십니다.' }); }
@@ -246,7 +247,7 @@ export class Game {
     q.goals.forEach((g, i) => { if (g.ev === e && (!g.k || g.k === d.k) && this.prog[i] < g.n) { this.prog[i] = Math.min(g.n, this.prog[i] + (d.n || 1)); hit = true; } }); if (hit) this.emit('quest', {});
   }
   poll() {
-    let on = 0, tu = 0; for (const e of this.world.entities.values()) if (e.rpm && e.type === 'turret') { on++; tu++; } else if (e.rpm && e.type !== 'shaft' && e.type !== 'cog' && e.type !== 'big_cog' && e.type !== 'gearbox') on++; for (const g of GOALS) if (g.count) this.goal(g, g.count === 'turret' ? tu : on); if (this.done && this.tallied) { this.tallied = false; this.emit('goal', {}); }
+    let on = 0, tu = 0; for (const e of this.world.entities.values()) if (e.rpm && e.type === 'turret') { on++; tu++; } else if (e.rpm && e.type !== 'shaft' && e.type !== 'cog' && e.type !== 'big_cog' && e.type !== 'gearbox') on++; for (const g of GOALS) if (g.count) this.goal(g, g.count === 'turret' ? tu : g.count === 'earned' ? earned(this) : on); if (this.done && this.tallied) { this.tallied = false; this.emit('goal', {}); }
     for (const t of this.world.towers) if (!this.flags['t' + t.x] && Math.hypot(t.x - this.player.x, t.z - this.player.z) < 9) { this.flags['t' + t.x] = 1; this.toast('낡은 탑을 찾았다', 'done'); this.emit('tower', {}); this.gainXp(40); this.mobs.spawnAt('rustbug', t.x, t.z, t.y); this.mobs.spawnAt('rustbug', t.x, t.z + 1, t.y); }
     const q = this.quest; if (!q || this.done) return; let ch = false; const set = (i, v) => { if (v !== this.prog[i]) { this.prog[i] = v; ch = true; if (q.scenes?.[i] && v >= q.goals[i].n) this.scene_(q.scenes[i]); } };
     if ((q.region || 'mul') === this.region) q.goals.forEach((g, i) => { if (g.have && this.prog[i] < g.n) set(i, Math.min(g.n, this.inv.count(g.have))); else if (g.on && this.prog[i] < g.n) { let n = 0; for (const e of this.world.entities.values()) if (e.type === g.on && (e.rpm || e.on)) n++; if (n > this.prog[i]) set(i, Math.min(g.n, n)); } else if (g.ev === 'earned' && this.prog[i] < 1) { if (this.prog[i - 1] >= 1) set(i, earnedWind(this)); } else if (g.ev === 'unlock' && this.flags.unlock) set(i, 1); else if ((g.ev === 'powered' || g.ev === 'running') && this.prog[i] < 1) { for (const e of this.world.entities.values()) if (e.type === g.k && e.rpm) set(i, 1); } else if (g.ev === 'reach' && this.prog[i] < 1) { const a = this.place_(g.k); if (a && Math.hypot(a.x - this.player.x, a.z - this.player.z) < (a.near || 13) && (!a.y || Math.abs(a.y - this.player.y) < 7)) set(i, 1); } });
@@ -261,16 +262,16 @@ export class Game {
   begin() { const q = this.quest; if (!q) return; this.busyTalk = true; for (const k in q.give || {}) this.give(k, q.give[k]); const go = () => { this.busyTalk = false; if (q.dusk && (this.sky.night < 0.6 || this.clock < 0.3)) { this.clock = 0.755; this.toast('해가 진다. 강 건너에 붉은 불빛이 보인다', 'bad'); } this.save(); }; if (q.scene) { this.scene_(q.scene, () => this.say(q.say, go)); } else this.say(q.say, go); }
 
   respawn() { const p = this.player, s = this.places.spawn, name = REGIONS[this.region].name, lost = Math.floor(p.coin * 0.1); p.coin -= lost; Object.assign(p, { x: s.x + 0.5, z: s.z + 0.5, y: this.world.top(s.x, s.z) + 1.01, vx: 0, vy: 0, vz: 0, hp: p.maxHp, st: p.maxSt, dead: 0, inv: 3, ride: null }); this.toast(lost ? `${name}에서 눈을 떴다. 동전 ${lost}닢을 잃었다` : `${name}에서 눈을 떴다`); this.emit('inv', {}); }
-  rest() { if (this.mobs.nearest(this.player.x, this.player.y, this.player.z, 18)) { this.toast('가까이에 적이 있어 쉴 수 없습니다'); return false; } if (flickering(this) || REGIONS[this.region].dusk) { this.player.hp = this.player.maxHp; this.toast(REGIONS[this.region].nap || '낮밤이 제멋대로라 눈만 붙였다. 체력이 돌아왔다'); return true; } this.clock = this.clock > 0.3 && this.clock < 0.72 ? 0.76 : 0.3; this.player.hp = this.player.maxHp; if (this.clock === 0.3) this.bark('아침', 0); return true; }
+  rest() { if (this.mobs.nearest(this.player.x, this.player.y, this.player.z, 18)) { this.toast('가까이에 적이 있어 쉴 수 없습니다'); return false; } if (flickering(this) || REGIONS[this.region].dusk && !this.flags.healed) { this.player.hp = this.player.maxHp; this.toast(REGIONS[this.region].nap || '낮밤이 제멋대로라 눈만 붙였다. 체력이 돌아왔다'); return true; } this.clock = this.clock > 0.3 && this.clock < 0.72 ? 0.76 : 0.3; this.player.hp = this.player.maxHp; if (this.clock === 0.3) this.bark('아침', 0); return true; }
 
   update(dt, input) {
-    this.input = input; this.time += dt; if (this.fresh) { this.fresh = false; this.emit('quest', {}); this.begin(); } if (flickering(this)) flicker(this, dt); else if (REGIONS[this.region].dusk) dusk(this, dt, REGIONS[this.region].dusk); else { this.world.wind = 1; this.clock = (this.clock + dt / DAY) % 1; } this.cool -= dt; this.swing = Math.max(0, this.swing - dt * 4.2); this.shake = Math.max(0, this.shake - dt * 1.6); this.factory.bonus = 1 + this.player.stats.frame * 0.04;
-    const p = this.player, was = this.night; this.night = this.sky.night > 0.6; if (was && !this.night) this.bark('아침', 60); mood.night = this.sky.night; mood.quiet = this.region === 'salt'; mood.boss = this.mobs.list.some(m => m.t.boss && !m.dead);
+    this.input = input; this.time += dt; if (this.fresh) { this.fresh = false; this.emit('quest', {}); this.begin(); } if (flickering(this)) flicker(this, dt); else if (REGIONS[this.region].dusk && !this.flags.healed) dusk(this, dt, REGIONS[this.region].dusk); else { this.world.wind = 1; this.clock = (this.clock + dt / DAY) % 1; } this.cool -= dt; this.swing = Math.max(0, this.swing - dt * 4.2); this.shake = Math.max(0, this.shake - dt * 1.6); this.factory.bonus = 1 + this.player.stats.frame * 0.04;
+    const p = this.player, was = this.night; this.night = this.sky.night > 0.6; if (was && !this.night) this.bark('아침', 60); mood.night = this.sky.night; mood.quiet = this.region === 'salt' || !!this.quietAxle; mood.boss = this.mobs.list.some(m => m.t.boss && !m.dead);
     this.air(dt); if (p.ride) rideStep(this, dt); else p.update(dt, input); if (input.fire) this.primary(dt, input.fireNew); else this.mining = null; if (input.useNew) this.secondary(true); else if (input.use && (this.useT = (this.useT || 0) - dt) <= 0) { this.useT = 0.22; const it = this.inv.item; if (it?.block || it?.machine === 'belt' || it?.machine === 'shaft' || it?.machine === 'rail' || it?.machine === 'steam_pipe') { const { hit } = this.target(5); if (hit && hit.id !== B.altar) this.place(hit, it); } } if (input.useNew) this.useT = 0.4;
     this.world.sun = this.region === 'salt' || this.sky.night < 0.3 ? 1 : 0; this.factory.update(dt); this.mobs.update(dt); this.updateDrops(dt);
     for (const g of this.growing) g.t -= dt; if (this.growing.some(g => g.t <= 0)) this.growing = this.growing.filter(g => { if (g.t > 0) return true; if (this.world.get(g.x, g.y, g.z) === B.sprout) this.world.set(g.x, g.y, g.z, g.id); return false; });
     if ((this.pt = (this.pt || 0) - dt) <= 0) { this.pt = 0.4; this.poll(); this.idle(); this.steady(); } if ((this.st_ = (this.st_ ?? 20) - dt) <= 0) { this.st_ = 20; this.save(); }
-    noonStep(this, dt); saltStep(this, dt); this.puffs(dt); if (this.region === 'soe' && this.quest?.id === 'hands' && this.time - (this.tapT || 0) > 1.6) { this.tapT = this.time; sfx('hammer', Math.hypot(88 - p.x, 60 - p.z) * 0.24); }
+    noonStep(this, dt); saltStep(this, dt); axleStep(this, dt); this.puffs(dt); if (this.region === 'soe' && this.quest?.id === 'hands' && this.time - (this.tapT || 0) > 1.6) { this.tapT = this.time; sfx('hammer', Math.hypot(88 - p.x, 60 - p.z) * 0.24); }
   }
   air(dt) {
     const p = this.player; if ((this.airT = (this.airT || 0) - dt) <= 0) { this.airT = 0.3; this.columns = airColumns(this); this.ropes = ropeLinks(this); } p.lifted = false; if (!this.columns.length) return;

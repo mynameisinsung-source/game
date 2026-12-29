@@ -34,6 +34,7 @@ export function sourceRpm(world, e) {
   if (e.type === 'crank') return e.wind > 0 ? m.rpm : 0;
   if (e.type === 'waterwheel') return waterNear(world, e) ? m.rpm : 0;
   if (e.type === 'windmill') return world.wind === 0 ? 0 : e.y < 24 ? 8 : e.y < 34 ? 16 : 32;
+  if (e.type === 'oldspring') return m.rpm; if (e.type === 'pulse') return e.on ? m.rpm : 0;
   if (e.type === 'sunpot') return e.heat > 0 ? m.rpm : 0;
   if (e.type === 'steam_engine' || e.type === 'sunfire') return e.burn > 0 ? m.rpm : 0;
   return 0;

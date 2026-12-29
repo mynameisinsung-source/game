@@ -8,6 +8,7 @@ import { heap } from './heap.js';
 import { hands } from './hands.js';
 import { patrol } from './noon.js';
 import { nureum } from './nureum.js';
+import { axleSpawn } from './axle.js';
 import { REGIONS } from './region.js';
 import { sfx } from '../ui/audio.js';
 
@@ -47,7 +48,7 @@ export class Mobs {
     this.list.push(m); return m;
   }
   spawn(dt) {
-    const g = this.game, p = g.player, w = g.world, P = g.places; if ((this.timer -= dt) > 0) return; this.timer = g.quest?.id === 'night' ? 2 : 3.5; if (this.list.some(m => m.t.boss && !m.dead)) return; const wind = g.region === 'baram', soe = g.region === 'soe', noon = g.region === 'noon', salt = g.region === 'salt';
+    const g = this.game, p = g.player, w = g.world, P = g.places; if (g.region === 'axle') return axleSpawn(this); if ((this.timer -= dt) > 0) return; this.timer = g.quest?.id === 'night' ? 2 : 3.5; if (this.list.some(m => m.t.boss && !m.dead)) return; const wind = g.region === 'baram', soe = g.region === 'soe', noon = g.region === 'noon', salt = g.region === 'salt';
     const foes = this.list.filter(m => !m.t.passive).length, night = g.sky.night > 0.6; if (foes > (g.quest?.id === 'night' ? 9 : 7)) return;
     if (!soe && !noon && !salt && this.list.filter(m => m.t.passive).length < 7) { const a = R(0, 6.28), x = p.x + Math.cos(a) * 34, z = p.z + Math.sin(a) * 34; if (w.get(x | 0, w.top(x | 0, z | 0), z | 0) === (wind ? B.heath : B.grass)) this.spawnAt('sheep', x, z); }
     const calm = !g.done && QUESTS.findIndex(q => q.id === 'night') > g.qi; if (calm && foes >= 2) return; // 첫 방어전 전에는 헛돌이가 오지 않는다
@@ -201,14 +202,14 @@ export class Mobs {
       if (n.move) { const at = n.move(g); if (at && at.join() !== n.at) { n.at = at.join(); Object.assign(n, { x: at[0], z: at[1], y: at[2], hx: at[0], hz: at[1], vy: 0, tx: undefined, tz: undefined }); } }
       // 나래: 바람개비가 돌기 전에는 벼랑 위 하늘에 매달려 있고, 두 벼랑을 이은 뒤에는 따라다닌다
       if (n.id === 'narae' && QUESTS.findIndex(q => q.id === 'fall') >= g.qi) { n.air = true; const a = g.time * 0.9; n.x = 103 + Math.cos(a) * 3.5; n.z = 97 + Math.sin(a) * 3.5; n.y = 50 + Math.sin(g.time * 2.3) * 1.2; n.p.root.visible = Math.hypot(p.x - n.x, p.z - n.z) < 80; n.p.pose(dt, w, { ...n, yaw: -a, speed: 0, air: true }); continue; }
-      if (n.sit) { const d = Math.hypot(p.x - n.x, p.z - n.z); n.p.root.visible = d < 60; if (d < 60) { n.yaw = d < 3 ? turn(n.yaw, Math.atan2(p.x - n.x, p.z - n.z), dt * 2) : turn(n.yaw, n.face, dt * 2); this.walk(n, dt, n.x, n.z, 0); n.p.pose(dt, w, { ...n, speed: 0, act: 'sit' }); } continue; }
+      if (n.sit) { const d = Math.hypot(p.x - n.x, p.z - n.z); n.p.root.visible = d < 60; if (d < 60) { n.yaw = d < 3 ? turn(n.yaw, Math.atan2(p.x - n.x, p.z - n.z), dt * 2) : turn(n.yaw, n.face, dt * 2); if (n.seat === undefined) this.walk(n, dt, n.x, n.z, 0); n.p.pose(dt, w, { ...n, speed: 0, act: 'sit' }); } continue; }
       if (n.air) { n.air = false; n.vy = 0; n.x = n.hx; n.z = n.hz; n.y += 0; }
       if (n.id === 'mudeon' && g.flags.truth && n.y > 20) { const at = n.home(g); if (at) Object.assign(n, { x: at[0], z: at[1], y: at[2], hx: at[0], hz: at[1], vy: 0 }); }
       if (n.id === 'narae' && g.flags.narae && !g.flags.baram || n.id === 'mudeon' && g.flags.mudeon && !g.flags.truth) { const l = Math.hypot(p.x - n.x, p.z - n.z); if (l > 22 || Math.abs(p.y - n.y) > 9) { const x = p.x - Math.sin(p.yaw) * 2.2 + 0.8, z = p.z - Math.cos(p.yaw) * 2.2; if (!hits(w, x, p.y + 0.1, z, 0.3, 1.7)) Object.assign(n, { x, z, y: p.y + 0.1, vy: 0 }); } n.hx = n.x; n.hz = n.z; if (l > 4.5) { n.p.root.visible = true; n.speed = Math.min(6.4, 2 + l * 0.7); this.walk(n, dt, p.x, p.z, n.speed); n.p.pose(dt, w, { ...n, speed: Math.hypot(n.vx, n.vz), air: !n.ground }); continue; } }
       const d = Math.hypot(p.x - n.x, p.z - n.z); if (d > 60) { n.p.root.visible = false; continue; } n.p.root.visible = true;
       if (d < 4) { this.walk(n, dt, n.x, n.z, 0); n.yaw = turn(n.yaw, Math.atan2(p.x - n.x, p.z - n.z), dt * 5); }
       else { if ((n.wait -= dt) <= 0) { n.wait = R(3, 8); n.go = Math.random() < 0.5; n.tx = n.hx + R(-2, 2); n.tz = n.hz + R(-2, 2); } const far = Math.hypot((n.tx ?? n.x) - n.x, (n.tz ?? n.z) - n.z) > 0.3; this.walk(n, dt, n.tx ?? n.x, n.tz ?? n.z, n.go && far ? 1.1 : 0); }
-      n.p.pose(dt, w, { ...n, speed: Math.hypot(n.vx, n.vz), act: d < 4 && g.busyTalk ? 'talk' : null });
+      n.p.pose(dt, w, { ...n, speed: Math.hypot(n.vx, n.vz), act: d < 4 && g.busyTalk ? 'talk' : n.id === 'dodam' && n.y > 9 ? 'hold' : null });
     }
     const c = this.pal, d = Math.hypot(p.x - c.x, p.z - c.z);
     if (!g.flags.pal) { c.yaw = 3.14 + Math.sin(g.time * 1.5) * 0.3; c.p.pose(dt, w, { ...c, speed: 0 }); if (Math.random() < dt * 0.8 && d < 16) { sfx('click', d); g.particles.add(c.x, c.y + 1, c.z, { col: '#7fe3d2', glow: 1, g: -0.8 }); } return; }

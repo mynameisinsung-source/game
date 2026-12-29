@@ -15,6 +15,7 @@ export const MODEL_FILES = [
   'npc_seorin', 'npc_eungyeol', 'npc_haeon', 'bighand', 'smallhand', 'patrol', 'cart', 'depot', 'signal', 'streetlamp', 'sunlamp', 'brake', 'chained',
   'npc_lampman', 'npc_jeongi', 'npc_guard', 'npc_worker', 'npc_citizen',
   'npc_shwim', 'nureum', 'glassbug',
+  'npc_dodam', 'listen_chair', 'firstbell',
 ];
 const V = (...a) => new THREE.Vector3(...a), M = () => new THREE.Matrix4();
 export const C = { wood: '#a8784a', woodD: '#7a5230', woodL: '#c89a66', stone: '#8b9093', stoneD: '#666b70', stoneL: '#a9aeb0', brass: '#d9a546', brassL: '#f2cb72', brassD: '#94672a', copper: '#cf7548', copperD: '#8d4a2c', iron: '#8e979d', ironD: '#565e65', ironL: '#c3cbd0', dark: '#2b2d31', teal: '#6fd8c8', glow: '#ffb84a', cloth: '#e9dcc0', red: '#b8433a' };
@@ -109,6 +110,15 @@ Object.assign(MACHINE_MODELS, {
   nameplate: [{ g: B().box(-0.3, 0, 0, 0.4, 1, 0.96, '#cfc3a8').box(-0.08, 0.05, 0, 0.06, 0.7, 0.74, '#e6dcc6').box(-0.04, 0.24, 0, 0.02, 0.05, 0.5, '#7a6a52').box(-0.04, 0.08, -0.05, 0.02, 0.05, 0.38, '#7a6a52').box(-0.04, -0.08, 0.03, 0.02, 0.05, 0.46, '#7a6a52').box(0, -0.4, 0, 0.36, 0.12, 0.8, C.stoneL) }, { g: B().cyl(0.04, -0.28, 0.24, 0.05, 0.12, '#ffcf6a', 'y'), a: (e, t, m) => (e.on ? m.identity() : NONE(m)) }],
   ticker: [{ g: B().box(0, -0.42, 0, 0.4, 0.16, 0.4, C.stoneD).cyl(0, 0, 0, 0.08, 0.9, '#2f3a55', 'y').cyl(0, 0.5, 0, 0.3, 0.2, '#3a4468', 'x', 14).cyl(0.11, 0.5, 0, 0.25, 0.02, '#f2efe6', 'x', 14) }, { g: B().box(0.13, 0.09, 0, 0.02, 0.2, 0.04, C.dark), a: (e, t, m) => m.makeRotationX(e.on ? 0.6 : Math.floor(t * 2) * 0.5236).setPosition(0, 0.5, 0) }, { g: B().box(0, 0.5, 0, 0.34, 0.68, 0.68, '#f6f3ea').box(0, 0.16, 0, 0.2, 0.14, 0.24, '#e2dccb').box(0, 0.84, 0, 0.2, 0.1, 0.3, '#e2dccb'), a: (e, t, m) => (e.on ? m.identity() : NONE(m)) }],
   brace: [{ g: B().box(0, -0.4, 0, 1, 0.2, 1, C.stoneD).cyl(0, 0.2, 0, 0.26, 1.1, C.ironD, 'y', 10).cyl(0, 0.72, 0, 0.32, 0.12, C.brass, 'y', 10) }, { g: B().cyl(0, 1.0, 0, 0.17, 1.6, C.ironL, 'y', 10).box(0, 1.85, 0, 1.2, 0.18, 1.2, C.brassD), a: (e, t, m) => m.makeTranslation(0, Math.min(1, (e.show2 = (e.show2 || 0) + (Math.min(1, (e.lock ? 6 : e.turn || 0) / 6) - (e.show2 || 0)) * 0.12)) * 1.1, 0) }, { g: B().ring(10, q => q.box(0, 0.34, 0, 0.08, 0.08, 0.24, C.red)).ring(4, q => q.box(0, 0.17, 0, 0.06, 0.34, 0.06, C.red)).cyl(0, 0, 0, 0.08, 0.3, C.brassL), a: (e, t, m) => m.makeRotationX((e.show = (e.show || 0) + ((e.turn || 0) * 1.3 - (e.show || 0)) * 0.12)).setPosition(0.4, 0.2, 0) }],
+});
+// ---- 6막: 굴대의 오래된 기계
+const drum = (body, ring) => [{ g: B().box(0, -0.42, 0, 1, 0.16, 1, C.stoneD).box(0, 0, 0.44, 0.9, 0.9, 0.1, C.ironD).box(0, 0, -0.44, 0.9, 0.9, 0.1, C.ironD) }, { g: B().cyl(0, 0, 0, 0.4, 0.76, body, 'x', 16).cyl(0, 0, 0, 0.43, 0.1, ring, 'x', 16).ring(6, q => q.box(0, 0.4, 0, 0.8, 0.08, 0.1, ring)), a: (e, t, m) => m.makeRotationX(e.angle) }];
+const lockOf = col => [{ g: B().box(0, -0.42, 0, 0.9, 0.16, 0.9, C.stoneD).box(0, 0.05, 0.36, 0.7, 0.9, 0.12, C.ironD).box(0, 0.05, -0.36, 0.7, 0.9, 0.12, C.ironD).box(0, 0.5, 0, 0.72, 0.1, 0.84, C.brass) }, { g: gear(B(), 0.3, 9, 0.2, C.brass, C.brassD, C.brassL), a: (e, t, m) => m.makeRotationX(e.angle) }, { g: B().box(0, 0.6, 0, 0.2, 0.12, 0.6, col), a: (e, t, m) => (e.on ? m.identity() : NONE(m)) }];
+Object.assign(MACHINE_MODELS, {
+  oldspring: drum(C.brassD, C.brass), pulse: drum('#7a3a30', C.copper), speedlock: lockOf(C.teal), steadylock: lockOf('#ffd35c'),
+  listen_chair: [{ g: B().box(0.05, -0.1, 0, 0.8, 0.12, 0.9, C.woodD).box(-0.36, 0.5, 0, 0.12, 1.2, 0.9, C.wood).box(0, -0.35, 0.36, 0.7, 0.4, 0.1, C.ironD).box(0, -0.35, -0.36, 0.7, 0.4, 0.1, C.ironD).cyl(-0.3, 1.2, 0, 0.3, 0.1, C.brass, 'x', 14).box(0.2, 0.2, 0.5, 0.5, 0.08, 0.1, C.brassL).box(0.2, 0.2, -0.5, 0.5, 0.08, 0.1, C.brassL) }],
+  springhead: [{ g: B().box(0, -0.4, 0, 0.9, 0.2, 0.9, C.ironD).cyl(0, 0, 0, 0.16, 0.8, C.brassD, 'y', 10).box(0, 0.42, 0, 0.7, 0.1, 0.9, C.brass) }, { g: B().ring(5, q => q.box(0, 0.24, 0, 0.06, 0.24, 0.07, C.teal)).cyl(0, 0, 0, 0.12, 0.08, C.brassL, 'x', 12), a: (e, t, m) => m.makeRotationZ(1.5708).multiply(M().makeRotationX(t * 0.4)).setPosition(0, 0.52, 0) }],
+  firstbell: [{ g: B().box(0, -0.42, 0, 0.9, 0.16, 0.9, C.stoneD).cyl(0, 0, 0, 0.4, 0.7, C.brassD, 'y', 16, 0.24).cyl(0, 0.4, 0, 0.12, 0.12, C.brass, 'y', 10) }],
 });
 // 놓인 방향으로 돌리는 행렬. 모델의 +X가 앞(또는 회전축)이다.
 export function orient(e, m) {
@@ -219,6 +229,7 @@ Object.assign(CHARACTERS, {
 // 5막 인물과 적의 임시 도형
 const recolor = (o, f) => ({ ...o, parts: Object.fromEntries(Object.entries(o.parts).map(([k, p]) => [k, { ...p, g: f(k, Object.assign(new Build(), { parts: [...p.g.parts] })) }])) });
 Object.assign(CHARACTERS, {
+  npc_dodam: human({ shirt: '#6a5a48', belt: '#7a5230', skin: '#d9a87e', hair: '#b9b4ac', pants: '#4a4640', boots: '#4a3424', body: b => b.box(0, 0.42, 0.02, 0.4, 0.12, 0.34, '#e8a878') }),
   npc_mirinae: human({ shirt: '#f4f1e8', belt: '#8fb0a8', skin: '#e4b88e', hair: '#3a3230', pants: '#e6e0d2', boots: '#b9a888', body: b => b.box(0, 0.1, 0, 0.52, 0.8, 0.32, '#f8f6ee').cyl(-0.16, 0.6, -0.26, 0.07, 1.5, '#ffffff', 'y', 8, 0.03).cyl(-0.16, -0.24, -0.26, 0.02, 0.3, C.wood, 'y'), head: b => b.box(0, 0.46, 0, 0.56, 0.1, 0.56, '#f8f6ee') }),
   npc_ullim: recolor(CHARACTERS.hollow, (k, b) => (k === 'body' ? b.box(0, 0.62, 0, 0.6, 0.12, 0.4, '#f6f3ea').box(0, 0.02, 0, 0.42, 0.16, 0.32, '#f6f3ea').cyl(0, 0.36, 0.235, 0.08, 0.03, '#ffd98a', 'z', 8) : k === 'head' ? b.box(0, 0.44, 0, 0.44, 0.12, 0.42, '#f6f3ea') : k === 'key' ? b : k.startsWith('arm') ? b.box(0, -0.48, 0, 0.2, 0.2, 0.22, '#f6f3ea').box(0, 0, 0, 0.28, 0.24, 0.28, '#ece7da') : b.box(0, -0.4, 0, 0.22, 0.2, 0.24, '#f6f3ea'))),
   npc_shwim: { ...CHARACTERS.hollow, h: 2 }, nureum: { ...CHARACTERS.boss, h: 4.6 }, glassbug: { ...CHARACTERS.rustbug, h: 0.75 },

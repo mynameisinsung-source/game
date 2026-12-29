@@ -28,7 +28,7 @@ const PLATES = [[145, 34, 4], [159, 34, 4], [145, 48, 5], [159, 48, 5], [161, 41
 export const BRACES = [[88, 112], [106, 116], [124, 112]];
 export const TICKERS = [[86, 99], [91, 89], [97, 102]];
 export const SALT_FIXED = [
-  ['signpost', 25, F, 94, 0], ['sunpot', POT.x, F, POT.z, 0], ['pump', POT.x - 10, F, POT.z, 1],
+  ['signpost', 25, F, 94, 0], ['signpost', 174, F, 98, 1], ['sunpot', POT.x, F, POT.z, 0], ['pump', POT.x - 10, F, POT.z, 1],
   ...TICKERS.map(([x, z]) => ['ticker', x, F, z, 1]), ...BRACES.map(([x, z]) => ['brace', x, F, z, 4]),
   ...LIGHTS.map(([t, x, z, d]) => [t, x, F, z, d]), ...PLATES.map(([x, z, d]) => ['nameplate', x, F, z, d]), ['winder', 152, F, 34, 0],
 ];

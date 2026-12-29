@@ -50,6 +50,14 @@ export const MACHINES = {
   nameplate: { name: '이름을 새긴 벽감', place: 'face', fixed: true, desc: '이곳에서 일한 이들이 손가락으로 새긴 글씨.' },
   ticker: { name: '시계 말뚝', place: 'face', fixed: true, desc: '정시국이 몰래 세운 말뚝. 쉬지 않고 째깍거린다.' },
   brace: { name: '덮개 버팀대', place: 'face', fixed: true, desc: '밤덮개 조각을 떠받치는 기둥. 돌리면 솟는다.' },
+  // 6막 굴대
+  oldspring: { name: '옛 태엽통', place: 'face', source: true, earned: true, rpm: 32, cap: 400, load: 0, fixed: true, desc: '큰태엽에서 갈라져 나온 작은 태엽. 천천히, 끊임없이 돈다.' },
+  pulse: { name: '숨찬 태엽통', place: 'face', source: true, earned: true, rpm: 32, cap: 400, load: 0, fixed: true, desc: '돌다가 멎고, 돌다가 멎는다.' },
+  speedlock: { name: '빠르기 자물쇠', place: 'face', load: 8, fixed: true, desc: '64rpm으로 돌려야 풀린다.' },
+  steadylock: { name: '고름 자물쇠', place: 'face', load: 8, fixed: true, desc: '8초 동안 한 번도 멎지 않아야 풀린다.' },
+  listen_chair: { name: '듣는 의자', place: 'face', load: 60, fixed: true, desc: '사람이 앉아 떨림에 맞춰 힘을 조절한다. 저절로 돌게 할 수 없는 단 하나의 기계.' },
+  springhead: { name: '큰태엽의 머리', place: 'face', fixed: true, desc: '세상의 태엽을 감는 손잡이. 자리가 다섯이다.' },
+  firstbell: { name: '첫종의 틀', place: 'face', fixed: true, desc: '첫종을 부어 만든 틀. 추가 있던 자리가 비어 있다.' },
   // 지역에 붙박인 것 (물건으로 얻을 수 없다)
   bigfan: { name: '옛 바람틀', place: 'face', load: 60, fixed: true, desc: '감개터의 바람길을 여는 큰 바람틀.' },
   signpost: { name: '길목 이정표', place: 'face', fixed: true, desc: '다른 지역으로 가는 길.' },

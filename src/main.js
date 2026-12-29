@@ -51,7 +51,7 @@ const fill = async bar => { for (let left = 1, i = 0; left > 0 && i < 60; i++) {
 let going = false;
 async function go(to, name) {
   if (going) return; going = true; ui.close(); playing = false; input.active = false; const el = $('trip'), bar = r => { el.querySelector('i').style.width = `${r * 100}%`; }; el.querySelector('b').textContent = name; el.hidden = false; bar(0.05); await new Promise(r => setTimeout(r, 60));
-  try { if (lateDone < 1) { const t = setInterval(() => bar(0.04 + lateDone * 0.4), 200); await late; clearInterval(t); } game.travel(to, r => bar(0.05 + r * 0.5)); terrain.swap(game.world); machines.swap(game.world); ui.drawMapBase(); smoothY = game.player.y; await fill(bar); } finally { el.hidden = true; going = false; playing = true; input.active = !busy; if (!busy) input.lock(); }
+  try { if (lateDone < 1) { const t = setInterval(() => bar(0.04 + lateDone * 0.4), 200); await loadModels.rush?.(); await late; clearInterval(t); } game.travel(to, r => bar(0.05 + r * 0.5)); terrain.swap(game.world); machines.swap(game.world); ui.drawMapBase(); smoothY = game.player.y; await fill(bar); } finally { el.hidden = true; going = false; playing = true; input.active = !busy; if (!busy) input.lock(); }
 }
 function setVol() { vol.sfx = settings.sfx; vol.music = settings.music; setVolume(); input.sens = settings.sens; }
 $('panel').addEventListener('input', e => { const k = e.target.dataset.set; if (!k) return; settings[k] = e.target.type === 'checkbox' ? e.target.checked : +e.target.value; keep(); setVol(); terrain.radius = settings.view; if (k === 'shadow') { renderer.shadowMap.enabled = settings.shadow; sky.setShadows(settings.shadow); scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); } });

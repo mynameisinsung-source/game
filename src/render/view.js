@@ -46,7 +46,7 @@ export async function loadModels(set = 'hi', progress = () => {}, names = MODEL_
     } catch (err) { console.warn('모델을 읽지 못해 임시 도형을 씁니다:', k, err); }
     progress(++done / entries.length);
   };
-  try { if (each) for (const e of entries) { await one(e); each(e[0]); await new Promise(r => setTimeout(r, 60)); } else await Promise.all(entries.map(one)); } finally { globalThis.createImageBitmap = bitmap; }
+  try { if (each) { const q = entries.slice(), work = async () => { for (let e; (e = q.shift());) { await one(e); each(e[0]); if (!loadModels.hurry) await new Promise(r => setTimeout(r, 60)); } }; loadModels.rush = () => { loadModels.hurry = true; return Promise.all(Array.from({ length: 12 }, work)); }; await Promise.all([work(), work()]); } else await Promise.all(entries.map(one)); } finally { globalThis.createImageBitmap = bitmap; }
 }
 
 // 손에 드는 모델. 없으면 null (그때는 픽셀 그림을 세워서 쓴다)

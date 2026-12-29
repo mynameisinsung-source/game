@@ -9,7 +9,7 @@ UVS={'oak':1.1,'pine':1.1,'driftwood':1.1,'stone':.9,'millstone':1.0,'canvas':1.
 FLAT={ # name: (color, metal, rough, emission strength, alpha)
  'dark':((.015,.013,.012),0,.9,0,1),'amber':((1,.33,.04),0,.35,1.5,1),'amberglow2':((1,.72,.32),0,.4,1.8,1),'wax':((.42,.25,.10),0,.45,0,1),'amberglass':((1,.62,.25),0,.12,1.2,1),'signalgreen':((.05,1,.28),0,.4,1.7,1),'red':((1,.05,.02),0,.4,1.7,1),'white':((.9,.9,.85),0,.6,0,1),
  'glass':((.8,.95,1),0,.04,0,.10),'water':((.16,.42,.5),0,.08,0,.72),'sunstone':((1,.62,.12),0,.3,2.2,1),'coal':((.03,.028,.03),0,.8,0,1),'leaf':((.13,.24,.05),0,.85,0,1),
- 'petal':((.95,.8,.55),0,.8,0,1),'flour':((.9,.87,.8),0,1,0,1),'mirror':((.93,.92,.88),1,.06,0,1),'apricot':((.86,.5,.32),0,.95,0,1),'yellow':((.95,.68,.1),0,.8,0,1),'cyanglow':((.35,.75,1),0,.4,3,1),'wool':((.90,.86,.76),0,1,0,1),'wool_dark':((.20,.15,.13),0,.9,0,1),'horn':((.55,.45,.30),0,.6,0,1),'paint':((1,1,1),0,.72,0,1),'gloss':((1,1,1),0,.18,0,1),'paper':((.93,.90,.82),0,.9,0,1),'crust':((.62,.33,.12),0,.75,0,1),'crumb':((.90,.72,.45),0,.9,0,1),'foliage':((.17,.30,.07),0,.85,0,1),'foliage2':((.10,.23,.09),0,.85,0,1),'plaster':((.80,.71,.56),0,.95,0,1),'slate':((.23,.29,.33),0,.75,0,1),'grain':((.75,.52,.2),0,.9,0,1),'glassgreen':((.35,.8,.65),0,.05,0,.34)}
+ 'sunglow':((1,.80,.36),0,.4,2.2,1),'petal':((.95,.8,.55),0,.8,0,1),'flour':((.9,.87,.8),0,1,0,1),'mirror':((.93,.92,.88),1,.06,0,1),'apricot':((.86,.5,.32),0,.95,0,1),'yellow':((.95,.68,.1),0,.8,0,1),'cyanglow':((.35,.75,1),0,.4,3,1),'wool':((.90,.86,.76),0,1,0,1),'wool_dark':((.20,.15,.13),0,.9,0,1),'horn':((.55,.45,.30),0,.6,0,1),'paint':((1,1,1),0,.72,0,1),'gloss':((1,1,1),0,.18,0,1),'paper':((.93,.90,.82),0,.9,0,1),'crust':((.62,.33,.12),0,.75,0,1),'crumb':((.90,.72,.45),0,.9,0,1),'foliage':((.17,.30,.07),0,.85,0,1),'foliage2':((.10,.23,.09),0,.85,0,1),'plaster':((.80,.71,.56),0,.95,0,1),'slate':((.23,.29,.33),0,.75,0,1),'grain':((.75,.52,.2),0,.9,0,1),'glassgreen':((.35,.8,.65),0,.05,0,.34)}
 SHARP=42; SETTLE=('wind_down','press','slam','attack')
 def lin(c):
     c=c.lstrip('#'); return tuple((lambda x:x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4)(int(c[i:i+2],16)/255) for i in(0,2,4))
@@ -38,6 +38,7 @@ def mat(n):
     return m
 def TR(loc=(0,0,0),rot=(0,0,0),scale=(1,1,1)): return M.LocRotScale(V(loc),Euler([rad(a) for a in rot]),V(scale if not isinstance(scale,(int,float)) else (scale,)*3))
 AX={'x':M.Rotation(pi/2,4,'Y'),'y':M.Rotation(-pi/2,4,'X'),'z':M.Identity(4)}
+NB=[0]
 class Part:
     """One node of the exported model. Everything is given in the part's own space; `at` is its pivot in the parent."""
     all=[]
@@ -75,6 +76,8 @@ class Part:
         bm.free(); return s
     # ---- primitives
     def box(s,size,at=(0,0,0),m='oak',rot=(0,0,0),bev=None,seg=2,taper=None,jit=0,**k):
+        # boxes that share a face would flicker: each one is a hair smaller than the last, in a cycle of three
+        NB[0]+=1; size=tuple(q-(.0022*(NB[0]%3) if min(size)>.035 else 0) for q in size)
         bm=bmesh.new(); bmesh.ops.create_cube(bm,size=1)
         for v in bm.verts:
             v.co=V([v.co[i]*size[i] for i in range(3)])

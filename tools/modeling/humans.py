@@ -160,6 +160,23 @@ def waker():
     sp.push((.150,-.175,.40),(10,-6,36)); sp.box((.10,.008,.055),m='paper',bev=.002); [sp.box((.012+.008*(i%2),.003,.020),(-.032+.020*i,-.005,0),'dark',(0,12*(i-1.5),0),bev=0) for i in range(4)]; sp.stack.pop()
     hd.push((.105,-.02,.325),(0,24,0)); hd.tube([(0,0,-.03),(.004,0,.03),(.016,0,.075)],.005,'foliage',6,3); [hd.sphere(.014,(.018+.018*math.cos(a),.018*math.sin(a),.083),'petal',9) for a in[2*pi*i/5 for i in range(5)]]; hd.sphere(.010,(.018,0,.088),'yellow',9); hd.stack.pop(); hd.box((.10,.10,.012),(-.075,.03,.345),'steel',(0,-24,0),bev=.004); scr=[(.13*math.cos(a),.12*math.sin(a)-.01,.505) for a in[2*pi*i/16 for i in range(16)]]; sp.tube(scr,.024,'linen',8,2,closed=True,col='d9b04a')
     c=RB.std(.60); c.pop('attack'); c['sit']=(4,lambda t:{**{k:v for k,v in C.idle(.7,6)(t).items() if k.startswith('gear')},**sitting(t),'hips':(Z,(0,.10,-.31))}); return p,c
+def ullim():
+    """a worker of the quiet village: pale wood, every joint bound in white cloth so that nothing ticks"""
+    RB.automaton('ullim',lit='amber',wood='driftwood',win=.105); p=RB.parts(); sp,h,hd=p['spine'],p['hips'],p['head']
+    def wrap(q,r,z,n=4,d=.026,t=.015): [q.torus(r*(1+.05*math.sin(i*2.1)),t,(0,0,z-d*i),'whitecloth',seg=20,ms=8,rot=(8*(-1)**i,6*math.sin(i*1.7),0)) for i in range(n)]
+    for s_,x in(('L',1),('R',-1)):
+        ua,fa,ha,th,sh,ft=[p[k+'.'+s_] for k in('upper_arm','fore_arm','hand','thigh','shin','foot')]
+        ua.sphere(.088,(x*.004,0,-.008),'whitecloth',22,squash=.95); wrap(ua,.083,-.045,3); wrap(fa,.056,.040,5,.024); wrap(ha,.046,.028,3,.020,.012); wrap(th,.080,-.02,3); wrap(sh,.070,.055,6,.025,.016); wrap(ft,.052,.045,3,.022,.014)
+        fa.tube([(x*.05,.01,-.05),(x*.085,.03,-.10),(x*.075,.03,-.19)],.014,'whitecloth',8,4,flat=.35,r2=.020)
+    # shawl folded over the shoulders, tied low, one long end
+    def shawl(u,v):
+        a=rad(-78+336*u); f=max(0,-math.sin(a)); sd=abs(math.cos(a)); e=v**.75; L=.235-.10*f**2+.03*sd; w=.018*math.sin(8*a+2*v)*v
+        return ((.150+.215*e+w)*math.cos(a),(.135+.085*e+w)*math.sin(a),.545-.045*v-L*v**2.6-.02*math.sin(a*2+.5)*v)
+    sp.cloth(shawl,72,18,'whitecloth',.013,uvscale=(1.6,.5)); sp.torus(.146,.030,(0,.0,.535),'whitecloth',seg=30,ms=10); sp.torus(.136,.024,(0,.0,.572),'canvas',seg=30,ms=10,rot=(5,3,0)); sp.tube([(.03,-.150,.535),(.05,-.185,.47),(.095,-.196,.39)],.020,'canvas',8,5,flat=.4,r2=.028); sp.sphere(.030,(.03,-.158,.535),'canvas',14)
+    h.cloth(lambda u,v:((lambda a:((.205+.050*v+.012*math.sin(7*a)*v)*math.cos(a),(.165+.045*v+.012*math.sin(7*a)*v)*math.sin(a),.09-.17*v))(2*pi*u)),64,10,'whitecloth',.011,uvscale=(1.6,.4)); h.torus(.200,.022,(0,0,.085),'canvas',seg=36,ms=8)
+    for s_ in 'LR': p['thigh.'+s_].cloth(lambda u,v:((.108+.012*math.sin(5*2*pi*u+3*v))*math.cos(2*pi*u),(.108+.012*math.sin(5*2*pi*u+3*v))*math.sin(2*pi*u),.02-.25*v),28,8,'whitecloth',.010,uvscale=(.9,.5))
+    kneel=lambda t:{'hips':(Z,(0,.06,-.482)),'spine':((3+1.4*S(t),0,0),Z),'head':((9+1.5*S(t,1,.2),0,0),Z),'thigh.L':((-86,0,-9),Z),'shin.L':((166,0,0),Z),'foot.L':((-52,0,0),Z),'thigh.R':((-86,0,9),Z),'shin.R':((166,0,0),Z),'foot.R':((-52,0,0),Z),'upper_arm.L':((-20,-1,0),Z),'fore_arm.L':((-58,0,-34),Z),'upper_arm.R':((-20,1,0),Z),'fore_arm.R':((-58,0,34),Z)}
+    c=RB.std(.60); c.pop('attack'); c['sit']=(5,lambda t:{**{k:v for k,v in C.idle(.7,6)(t).items() if k.startswith('gear')},**kneel(t)}); return p,c
 def poled(c,keep=('idle','walk','talk','sit','hit','wind_down')): # right hand keeps a tall pole upright
     U={'upper_arm.R':((-26,14,0),Z),'fore_arm.R':((-46,0,0),Z),'hand.R':((70,-14,0),Z)}; w=lambda f:(lambda t:{**f(t),**U}); return {k:(L,w(f) if k in('idle','walk','talk','sit') else f) for k,(L,f) in c.items() if k in keep}
 def people(**k): c=std(**k); c['sit']=(4,sitting); return c
@@ -203,9 +220,9 @@ def citizen():
     hd.push((0,.018,.258),(-14,0,0),1.10); hd.lathe([(.174,-.01),(.184,.01),(.176,.034),(.170,.036),(.160,.085),(.115,.142),(.05,.168),(0,.170)],m='linen',col='4f6470',seg=34); [hd.torus(.176-.004*i,.011,(0,0,.002+.017*i),'linen',seg=34,ms=6,col='40525c') for i in range(3)]; hd.sphere(.034,(0,0,.185),'wool',14); hd.stack.pop()
     # night lantern at the hip-side hand
     ha=p['hand.L']; ha.push((0,-.03,-.10)); ha.torus(.048,.006,(0,0,-.030),'iron','x',20,6); ha.lathe([(0,.0),(.030,.0),(.050,-.025),(.054,-.035),(0,-.035)][::-1],(0,0,-.062),'copper',seg=18); [ha.cyl(.0045,.10,(.042*math.cos(a),.042*math.sin(a),-.145),'brass',seg=6) for a in(.785,2.356,3.927,5.498)]; ha.cyl(.052,.022,(0,0,-.202),'copper',seg=18); ha.cyl(.036,.092,(0,0,-.146),'glass',seg=16); ha.lathe([(0,0),(.018,.012),(.016,.04),(0,.070)],(0,0,-.188),'amber',seg=12); ha.stack.pop(); c=people(arm=10); sk=c['sit'][1]; c['sit']=(4,lambda t:{**sk(t),'hand.L':((74,0,0),Z)}); return p,{k:c[k] for k in('idle','walk','run','talk','sit','hit','wind_down')}
-HT=dict(lampman=1.80,jeongi=1.62,guard=1.76,tockworker=1.78,citizen=1.70,bongchul=2.03,junker=1.70,waker=1.75,hansol=1.70,duri=1.50,courier=1.72,ieum=1.75,makdong=1.72,guwol=1.52,kongi=1.12,narae=1.60,eungyeol=1.76,seorin=1.72,dodam=1.70,haeon=1.16)
-A=dict(lampman=lampman,jeongi=jeongi,guard=guard,tockworker=tockworker,citizen=citizen,bongchul=bongchul,junker=junker,waker=waker,hansol=hansol,duri=duri,courier=courier,ieum=ieum,makdong=makdong,guwol=guwol,kongi=kongi,narae=narae,eungyeol=eungyeol,seorin=seorin,dodam=dodam,haeon=haeon)
-GAME=dict(lampman='npc_lampman',jeongi='npc_jeongi',guard='npc_guard',tockworker='npc_worker',citizen='npc_citizen',bongchul='npc_bongchul',junker='npc_junker',waker='npc_waker',hansol='npc_hansol',duri='npc_duri',courier='npc_courier',ieum='player',makdong='npc_miller',guwol='npc_smith',kongi='npc_kid')
+HT=dict(ullim=1.75,lampman=1.80,jeongi=1.62,guard=1.76,tockworker=1.78,citizen=1.70,bongchul=2.03,junker=1.70,waker=1.75,hansol=1.70,duri=1.50,courier=1.72,ieum=1.75,makdong=1.72,guwol=1.52,kongi=1.12,narae=1.60,eungyeol=1.76,seorin=1.72,dodam=1.70,haeon=1.16)
+A=dict(ullim=ullim,lampman=lampman,jeongi=jeongi,guard=guard,tockworker=tockworker,citizen=citizen,bongchul=bongchul,junker=junker,waker=waker,hansol=hansol,duri=duri,courier=courier,ieum=ieum,makdong=makdong,guwol=guwol,kongi=kongi,narae=narae,eungyeol=eungyeol,seorin=seorin,dodam=dodam,haeon=haeon)
+GAME=dict(ullim='npc_ullim',lampman='npc_lampman',jeongi='npc_jeongi',guard='npc_guard',tockworker='npc_worker',citizen='npc_citizen',bongchul='npc_bongchul',junker='npc_junker',waker='npc_waker',hansol='npc_hansol',duri='npc_duri',courier='npc_courier',ieum='player',makdong='npc_miller',guwol='npc_smith',kongi='npc_kid')
 def go(n):
     p,c=A[n](); base=max((x.world@v.co).z for x in Part.all if x.name in('head','skin_hair','skin_head') for v in x.bm.verts); game=RB.PRE=='game'; k=(1.556 if game and n=='kongi' else HT[n])/base; rescale(k); print('TRIS',n,tris(),'k=%.2f'%k); build_rigged(n,c,ao=.12,lk=k); export(f"{OUT}/game/{GAME[n]}.glb" if game else f'{OUT}/characters/{n}.glb',True)
 if __name__=='__main__':

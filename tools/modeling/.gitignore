@@ -1,0 +1,5 @@
+textures/
+textures1024/
+out/
+node_modules/
+__pycache__/

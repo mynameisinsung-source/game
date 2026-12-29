@@ -1,0 +1,131 @@
+"""People, built as jointed dolls (interim models: same bones and clips as the clockwork people, so a generated
+replacement with the same clip names can drop in)."""
+import sys; from lib import *; import robots as RB, clips as C
+from robots import P,finish
+from clips import S,Z,keys,ease
+import numpy as np
+def ell(p,r,at,m='paint',col=None,seg=20,rot=(0,0,0),tint=1,**k): p.push(at,rot,r); p.sphere(1,m=m,seg=seg,col=col,tint=tint,**k); p.stack.pop()
+def lock(p,a,b,c,w,col,flat=.45,tint=None,tip=.12): p.tube([a,b,c],w,'paint',8,5,flat=flat,r2=w*tip,col=col,tint=tint if tint else random.uniform(.78,1))
+def face(h,o):
+    sk=o['skin']; W=o.get('headw',1)
+    ell(h,(.150*W,.150,.165),(0,0,.20),col=sk,seg=36); ell(h,(.118*W,.115,.105),(0,-.024,.098),col=sk,seg=30); h.cyl(.055,.13,(0,.012,.01),'paint',col=sk,seg=18,tint=.9)
+    for x in(-1,1): ell(h,(.022,.038,.050),(x*.150*W,.012,.165),col=sk,rot=(0,x*12,0),seg=14); ell(h,(.010,.022,.030),(x*.163*W,.004,.166),col=o.get('blush','c97a62'),seg=10)
+    ell(h,(.024,.032,.024) if not o.get('bignose') else (.036,.044,.034),(0,-.150,.142),col=o.get('nose',sk),seg=16)
+    eh=o.get('eye',1.); lid=o.get('lid',0)
+    for x in(-1,1):
+        e=(x*.058*W,-.128,.182); ell(h,(.031,.020,.036*eh),e,'gloss','fbf7ef',20,(0,0,x*16)); ell(h,(.0195,.010,.025*eh),(e[0]*.97,e[1]-.0155,e[2]-.002),'gloss',o.get('iris','4a3020'),16,(0,0,x*14)); ell(h,(.0100,.006,.0135*eh),(e[0]*.96,e[1]-.0235,e[2]-.002),'gloss','120c0a',12); ell(h,(.0052,.004,.0055),(e[0]*.96-.007,e[1]-.0265,e[2]+.010),'white',None,8)
+        h.push((e[0],e[1]-.004,e[2]),(0,0,x*16)); h.push(rot=(-lid,0,0)); h.push(scale=(.034,.0235,.040*eh)); h.sphere(1,m='paint',col=sk,seg=20,lo=38,hi=90,tint=.96); h.stack.pop(); h.stack.pop(); h.stack.pop()
+        h.tube([(x*.030*W,-.1555,.232+o.get('brow',0)*-.010),(x*.062*W,-.150,.241),(x*.096*W,-.122,.229+o.get('brow',0)*.006)],.0085*o.get('browk',1),'paint',8,4,col=o['hair'],r2=.004)
+        ell(h,(.030,.010,.018),(x*.090*W,-.112,.120),col=o.get('blush','d98a70'),seg=14,rot=(0,0,x*36))
+    sm=o.get('smile',.5); h.tube([(-.034,-.136,.083+.010*sm),(-.016,-.1425,.079),(0,-.1440,.078-.003*sm),(.016,-.1425,.079),(.034,-.136,.083+.010*sm)],.0046,'paint',6,4,col='6b2f28')
+    if o.get('wrinkle'): [h.tube([(x*.105*W,-.112,.180+z),(x*.124*W,-.094,.180+z*2.2)],.0022,'paint',5,1,col=o.get('blush','a8654f')) for x in(-1,1) for z in(-.008,0,.008)]; [h.tube([(x*.030,-.146,.118),(x*.050,-.134,.098),(x*.052,-.128,.080)],.0024,'paint',5,3,col=o.get('blush','a8654f')) for x in(-1,1)]
+def cap(h,col,top=1.0,lo=8,w=1): h.push((0,.012,.205),(-16,0,0),(.166*w,.166,.176*top)); h.sphere(1,m='paint',col=col,seg=32,lo=lo,hi=90,tint=.86); h.stack.pop(); ell(h,(.158*w,.115,.150),(0,.055,.195),col=col,seg=28,tint=.82)
+def tuft(h,col,n,lo,hi,L,w,q,front=True,z0=.235):
+    """ring of chunky locks from the crown"""
+    for i in range(n):
+        a=rad(lo+(hi-lo)*(i+.5)/n+q.uniform(-5,5)); c,s=math.cos(a),math.sin(a); l=L*q.uniform(.8,1.25)*(.55 if s<-.35 and front else 1); lock(h,(c*.05,s*.05+.01,.372),(c*.150,s*.150+.008,.325),(c*.176,s*.172+.006,.325-l),w*q.uniform(.85,1.2),col)
+def hairdo(h,o,q):
+    c=o['hair']; st=o['style']
+    if st=='tousled': cap(h,c); tuft(h,c,17,-200,20,.15,.036,q); [lock(h,(q.uniform(-.06,.06),.02,.36),(x,-.085,.395+q.uniform(-.01,.02)),(x*1.5+q.uniform(-.02,.02),-.158,.300+q.uniform(-.015,.02)),.031,c) for x in(-.085,-.045,0,.045,.085)]; [lock(h,(x,.03,.36),(x*1.4,.0+y,.42),(x*2.2,y*2,.425),.026,c) for x,y in((-.04,.03),(.03,-.02),(.05,.05),(-.02,-.05))]
+    elif st=='crop': cap(h,c,1.02,2); tuft(h,c,16,-190,10,.085,.034,q); [lock(h,(x*.6,.0,.37),(x,-.09,.375),(x*1.25,-.145,.315),.030,c) for x in(-.08,-.03,.03,.08)]
+    elif st=='bun': cap(h,c,1.0,4); ell(h,(.062,.062,.058),(0,.165,.33),col=c,seg=20); h.torus(.045,.010,(0,.14,.315),'navycloth',seg=18,ms=8,rot=(60,0,0)); [lock(h,(x*.2,-.03,.375),(x*.9,-.12,.345),(x*1.62,-.075,.225),.034,(c if x<.05 else o.get('streak',c)),tint=.9) for x in(-.10,-.06,-.02,.03,.085)]
+    elif st=='tufts': cap(h,c); tuft(h,c,12,-195,15,.09,.034,q); [lock(h,(x*.5,-.01,.37),(x,-.10,.365),(x*1.2,-.155,.29),.032,c) for x in(-.09,-.045,0,.045,.09)]; [(h.torus(.026,.010,(x*.135,.055,.325),'redsail',seg=14,ms=8,rot=(0,x*50,0)),[lock(h,(x*.13,.055,.325),(x*(.20+.02*k),.06+.02*k,.375-.02*k),(x*(.235+.01*k),.075+.02*k,.300-.03*k),.036,c) for k in range(3)]) for x in(-1,1)]
+    elif st=='bob': cap(h,c); tuft(h,c,15,-28,208,.215,.044,q,False); [lock(h,(x*.5,-.02,.37),(x,-.115,.355),(x*1.12,-.156,.262),.034,c) for x in(-.095,-.055,-.018,.018,.055,.095)]
+    elif st=='bald': tuft(h,c,9,-20,200,.02,.030,q); [lock(h,(math.cos(a)*.14,math.sin(a)*.14+.01,.25),(math.cos(a)*.166,math.sin(a)*.166+.01,.20),(math.cos(a)*.158,math.sin(a)*.158,.12),.034,c) for a in [rad(x) for x in range(-8,190,18)]]
+    if o.get('mustache'): [h.tube([(x*.004,-.160,.112),(x*.045,-.160,.104),(x*.088,-.132,.094),(x*.108,-.110,.112)],.021,'paint',10,5,col=c,r2=.004) for x in(-1,1)]
+def tapered(p,L,r0,r1,m,col,at=(0,0,0),seg=18,bulge=1.05): p.lathe([(0,-L),(r1*.9,-L),(r1,-L+.01),((r0+r1)/2*bulge,-L*.5),(r0,-.03),(r0*.86,r0*.4),(0,r0*.75)],at,m,col=col,seg=seg)
+def hnd(p,k,col,s=1.,cuff=None,m='paint'):
+    ell(p,(.028*s,.046*s,.050*s),(0,0,-.045*s),m,col,18)
+    for i in range(4): y=(i-1.5)*.0225*s; L=(.055,.066,.063,.050)[i]*s; p.tube([(0,y*.9,-.078*s),(-k*.005*s,y*1.06,-.080*s-L*.55),(-k*.016*s,y*1.04,-.080*s-L)],.0128*s,m,9,3,col=col,r2=.0100*s); p.sphere(.0102*s,(-k*.016*s,y*1.04,-.080*s-L),m,9,col=col)
+    p.tube([(0,-.030*s,-.030*s),(-k*.006*s,-.056*s,-.058*s),(-k*.014*s,-.060*s,-.090*s)],.0145*s,m,9,4,col=col,r2=.0108*s); p.sphere(.011*s,(-k*.014*s,-.060*s,-.090*s),m,9,col=col)
+    if cuff: p.lathe([(.034*s,-.012),(.044*s,.008),(.050*s,.052),(.045*s,.054),(.036*s,.012),(.034*s,-.012)],m='leather' if cuff=='leather' else 'linen',col=None if cuff=='leather' else cuff,seg=20)
+def human(name,o):
+    reset(); Part.all=[]; random.seed(name); q=random.Random(name); g=o.get('girth',1.); b=o.get('belly',0); sh=o.get('shirt','ddd2ba'); pt=o.get('pants','5c4a38'); al=o.get('arm',1)
+    root=P('root'); hips=P('hips',root,(0,0,.74)); sp=P('spine',hips,(0,0,.06))
+    ell(hips,(.150*g,.112*g,.095),(0,0,.0),'linen',pt,28); hips.push(scale=(1,.76,1)); hips.ring(.158*g,.12*g,.045,(0,0,.065),'leather',seg=32,bev=.008); hips.stack.pop(); hips.box((.055,.018,.050),(0,-.122*g,.065),'brass',bev=.008)
+    sp.push(scale=(1,.72+.10*b,1)); sp.lathe([(0,-.02),(.138*g,-.02),(.146*g+.05*b,.06),(.155*g+.055*b,.16),(.170*g+.02*b,.27),(.166*g,.35),(.118*g,.415),(.060,.440),(0,.445)],m='linen',col=sh,seg=36); sp.stack.pop()
+    if b: ell(sp,(.150*g,.16+.03*b,.150),(0,-.030,.11),'linen',sh,28)
+    hd=P('head',sp,(0,-.005,.455)); face(hd,o); hairdo(hd,o,q)
+    sp.tube([(.064*math.cos(a),.058*math.sin(a),.428+.008*math.sin(a)) for a in [2*pi*i/14 for i in range(14)]],.018,'linen',8,2,closed=True,col=o.get('collar',sh))
+    gl=o.get('gloves',(None,None)); sl=o.get('sleeve','rolled')
+    for s,k,gc in(('L',1,gl[0]),('R',-1,gl[1])):
+        ua=P('upper_arm.'+s,sp,(k*.186*g,0,.355)); ell(ua,(.062*g,.060*g,.060),(0,0,0),'linen',sh,20); tapered(ua,.235*al,.056*g,.050*g,'linen',sh); fa=P('fore_arm.'+s,ua,(0,0,-.235*al))
+        if sl=='rolled': ua.torus(.050*g,.015,(0,0,-.215*al),'linen',col=sh,seg=20,ms=8); ua.torus(.049*g,.014,(0,0,-.190*al),'linen',col=sh,seg=20,ms=8,tint=.85); ell(fa,(.043*g,.043*g,.043),(0,0,0),col=o['skin'],seg=16); tapered(fa,.215*al,.044*g,.034,'paint',o['skin'],bulge=1.12)
+        else: ell(fa,(.052*g,.052*g,.052),(0,0,0),'linen',sh,16); tapered(fa,.215*al,.052*g,.048,'linen',sh); fa.torus(.047,.011,(0,0,-.208*al),'linen',col=o.get('trim',sh),seg=20,ms=8)
+        ha=P('hand.'+s,fa,(0,0,-.225*al)); col=o['skin'] if gc is None else gc; hnd(ha,k,None if gc=='leather' else col,o.get('hand',1.2),gc,'leather' if gc=='leather' else ('linen' if gc else 'paint'))
+        th=P('thigh.'+s,hips,(k*.082*g,0,-.03)); ell(th,(.080*g,.082*g,.075),(0,0,0),'linen',pt,18); tapered(th,.315,.080*g,.062*g,'linen',pt); si=P('shin.'+s,th,(0,0,-.315)); ell(si,(.063*g,.064*g,.062),(0,0,0),'linen',pt,16); tapered(si,.23,.062*g,.058*g,'linen',pt)
+        bt=o.get('boot','4a3021'); bk=o.get('bootk',1); si.lathe([(.055*bk,-.36),(.062*bk,-.30),(.070*bk,-.16),(.078*bk,-.150),(.080*bk,-.135),(.068*bk,-.135),(.05,-.16)],m='leather',seg=22,col=o.get('boottint')); ft=P('foot.'+s,si,(0,0,-.345)); ft.push((0,-.038*bk,.0),(0,0,0),(bk,bk,1)); ell(ft,(.058,.108,.050),(0,0,.0),'leather',o.get('boottint'),22); ell(ft,(.060,.064,.044),(0,-.058,-.004),'leather',o.get('boottint'),20); ft.stack.pop(); ft.push((0,-.030*bk,-.040),(0,0,0),(bk,1.86*bk,1)); ft.cyl(.063,.022,(0,0,0),'dark',seg=24); ft.stack.pop()
+    return {p.name:p for p in Part.all}
+def sheet(p,a0,a1,z0,z1,rx,ry,m,col=None,flare=0,thick=.010,n=22,k=10,at=(0,0,0),wave=.006,cut=None,bul=0,**kw):
+    """piece of cloth wrapped on an elliptic cylinder. angles in degrees, 270 = front"""
+    def f(u,v): a=rad(a0+(a1-a0)*u); w=1+flare*v+wave*math.sin(9*a+3*v)*v*4; z=z0+(z1-z0)*v; return (rx*w*math.cos(a),ry*w*(1+bul*math.sin(pi*min(1,v*.85))**.8)*math.sin(a),z-(cut(u)*v if cut else 0))
+    p.cloth(f,n,k,m,thick,at=at,col=col,uvscale=(.8,.5),**kw)
+def apron(p,sp,hips,g,m='leather',col=None,b=0,pockets=True,bib=True):
+    if bib: sheet(sp,236,304,.36,.05,.176*g+.02*b,.132*g+.075*b,m,col,wave=0,tint=.92); [sp.tube([(x*.095*g,-.122*g-.02*b,.355),(x*.10*g,-.05,.432),(x*.06,.075,.41),(-x*.06,.125*g,.25),(-x*.13*g,.105*g,.06)],.013,m,8,4,flat=.4,col=col) for x in(-1,1)]
+    sheet(hips,218,322,.085,-.225,.176*g+.02*b,.142*g+.05*b,m,col,flare=.16,tint=.92); 
+    if pockets:
+        for a,z,w in((246,-.09,.095),(294,-.09,.095),(270,-.075,.085)): t=rad(a); hips.push(((.196*g)*math.cos(t),(.160*g+.05*b)*math.sin(t),z),(0,0,a-270)); hips.box((w,.022,.085),(0,0,0),m,bev=.009,col=col); hips.box((w+.006,.028,.026),(0,0,.038),m,bev=.008,col=col,tint=.75); hips.sphere(.006,(0,-.016,.034),'brass',8); hips.stack.pop()
+def scarf(sp,col='dd8052'):
+    sp.tube([(.082*math.cos(a),.074*math.sin(a)-.004,.418+.012*math.sin(a)) for a in [2*pi*i/16 for i in range(16)]],.024,'linen',10,2,closed=True,col=col); sp.cloth(lambda u,v:((u-.5)*.21*(1-v),-.092-.045*math.sin(pi*min(1,v+.3))-.012*math.sin(8*u),.405-.155*v),10,8,'linen',.009,col=col,uvscale=(.2,.15)); ell(sp,(.024,.020,.020),(0,.088,.415),'linen',col,14); [sp.tube([(0,.095,.41),(x*.035,.125,.37),(x*.05,.128,.30)],.016,'linen',8,4,flat=.4,r2=.022,col=col) for x in(-1,1)]
+def std(**k):
+    return {'idle':(3.4,C.idle(.8,k.get('arm',9))),'walk':(1.05,C.walk(25,24,.02,3,k.get('arm',9),0,40)),'run':(.62,C.walk(40,44,.045,12,12,0,74)),'attack':(.9,C.attack()),'hit':(.5,C.hit),'talk':(3,C.talk),'wind_down':(1.6,C.wind_down(.52)),
+     'jump':(.8,lambda t:{'thigh.L':((-40*S(t*.5),0,0),Z),'shin.L':((62*S(t*.5),0,0),Z),'thigh.R':((-14*S(t*.5),0,0),Z),'shin.R':((40*S(t*.5),0,0),Z),'upper_arm.L':((-30*S(t*.5),-34*S(t*.5),0),Z),'upper_arm.R':((-30*S(t*.5),34*S(t*.5),0),Z),'spine':((6*S(t*.5),0,0),Z)}),
+     'work':(1.4,lambda t:{'spine':((20,0,4*S(t)),Z),'head':((14,0,0),Z),'upper_arm.L':((-52,-6,0),Z),'fore_arm.L':((-48+4*S(t),0,0),Z),'upper_arm.R':((-56+12*S(t),6,0),Z),'fore_arm.R':((-56+22*S(t,1,.2),0,0),Z)})}
+def ieum():
+    p=human('ieum',dict(skin='eebd94',hair='4b2d1e',style='tousled',iris='5a7a4a',shirt='d9cdb2',pants='6a563f',gloves=('b9ab8a','leather'),smile=.5)); sp,h=p['spine'],p['hips']; apron(p,sp,h,1); scarf(sp)
+    # folding workbench on the back, tool loops
+    sp.push((0,.172,.20),(-4,0,0)); [sp.box((.30,.022,.066),(0,.012,-.135+.069*i),'pine',bev=.006,tint=random.uniform(.76,1)) for i in range(5)]; [sp.box((.030,.030,.40),(x,.034,0),'oak',bev=.007) for x in(-.115,.115)]; [sp.box((.34,.035,.030),(0,.030,z),'oak',bev=.007) for z in(-.17,.175)]; [sp.cyl(.014,.045,(x,.036,0),'brass','y',12) for x in(-.115,.115)]; sp.stack.pop(); [sp.tube([(x*.10,.155,.36),(x*.125,.02,.425),(x*.125,-.118,.33),(x*.150,-.03,.12),(x*.11,.15,.08)],.014,'leather',8,5,flat=.4) for x in(-1,1)]
+    for i,a in enumerate((172,188,8,-8)): t=rad(a); h.push((.176*math.cos(t),.140*math.sin(t),.055)); h.torus(.018,.006,(0,0,-.012),'leather','x',14,6); (h.cyl(.010,.15,(0,0,-.035),'pine') if i%2 else h.cyl(.008,.13,(0,0,-.04),'steel')); h.box((.022,.030,.030),(0,0,-.115),'iron',bev=.005); h.stack.pop()
+    return p,dict(std(),swing=(.8,C.attack()))
+def ieum_b():
+    p,c=ieum(); return p,c
+def makdong():
+    p=human('makdong',dict(skin='e6ae84',hair='d8d3c8',style='bald',mustache=True,bignose=True,nose='dc9474',shirt='efe6d2',pants='77685a',girth=1.22,belly=1,smile=.9,lid=10,wrinkle=True,iris='4a5a6a',arm=1.02)); sp,h=p['spine'],p['hips']; [sheet(sp,a,b,.375,.0,.226,.186,'linen','8a5a3a',wave=0,tint=.95,bul=.36) for a,b in((-68,18),(162,248))]; sheet(sp,18,162,.375,.0,.224,.168,'linen','8a5a3a',wave=0); [ell(sp,(.03,.010,.02),(x,-.19+abs(x)*.25,z),'flour',None,10) for x,z in((.13,.10),(-.12,.17),(.09,.22),(-.15,.05))]; [sp.sphere(.011,(.055,-.205,.06+.07*i),'brass',10) for i in range(4)]; apron(p,sp,h,1.22,'linen','f3eddd',b=1,bib=False,pockets=False)
+    hd=p['head']; hd.push((0,.01,.345),(-8,0,0)); hd.lathe([(.150,-.03),(.158,.0),(.150,.03),(.0,.032)],m='linen',col='f3eddd',seg=28); ell(hd,(.185,.18,.075),(0,0,.065),'linen','f3eddd',28); hd.stack.pop(); return p,std(arm=16)
+def guwol():
+    p=human('guwol',dict(skin='b97f59',hair='e3dfd8',style='bun',streak='e3dfd8',shirt='8f4334',pants='4d4a4e',girth=1.12,smile=.0,brow=1,browk=1.3,lid=12,wrinkle=True,blush='93583f',gloves=('leather','leather'),iris='3a2a20',hand=1.35)); sp,h=p['spine'],p['hips']; apron(p,sp,h,1.12,'leather','7a6a60',b=.15); ell(p['head'],(.026,.03,.028),(.166,-.004,.166),'white',None,12)
+    ha=p['hand.R']; ha.push((0,-.02,-.075),(90,0,0)); ha.cyl(.018,.62,(0,0,.10),'pine',seg=14); ha.box((.17,.26,.17),(0,0,.46),'iron',bev=.03); ha.ring(.05,.017,.05,(0,0,.36),'brass'); [ha.box((.185,.03,.185),(0,y,.46),'steel',bev=.01) for y in(-.12,.12)]; ha.stack.pop(); return p,std(arm=14)
+def kongi():
+    p=human('kongi',dict(skin='f3c9a2',hair='5e3826',style='tufts',shirt='e4ad45',pants='5b7f9a',girth=.94,smile=1,eye=1.12,iris='5a3a1e',bootk=1.45,boottint='d86a55',hand=1.1,arm=.9,headw=1.06)); sp,h=p['spine'],p['hips']; [sp.tube([(x*.07,-.108,.10),(x*.09,-.115,.25),(x*.10,-.03,.40),(x*.08,.10,.33),(x*.05,.115,.05)],.014,'linen',8,4,flat=.4,col='4c6c85') for x in(-1,1)]; sheet(sp,232,308,.16,-.01,.158,.118,'linen','5b7f9a',wave=0); [sp.sphere(.012,(x*.075,-.122,.145),'brass',10) for x in(-1,1)]; return p,std()
+def narae():
+    p=human('narae',dict(skin='e9b48a',hair='3a2620',style='tufts',shirt='c9b78f',pants='6b5138',smile=1,eye=1.05,iris='3f6f8a',sleeve='long',trim='b8433a')); sp,h,hd=p['spine'],p['hips'],p['head']; sheet(sp,-82,262,.385,-.06,.186,.140,'linen','a8693f',wave=0,flare=.05); [sp.box((.05,.006,.05),(x,-.128,z),'redsail',(0,14,0),bev=.004) for x,z in((.09,.2),(-.10,.1))]; scarf(sp,'c9573a')
+    hd.torus(.158,.014,(0,.004,.285),'leather',seg=32,ms=8,rot=(-14,0,0)); [ (hd.push((x*.058,-.158,.318),(-24,0,x*14)),hd.box((.095,.022,.062),m='leather',bev=.018),hd.box((.072,.012,.040),(0,-.010,0),'dark',bev=.010),hd.stack.pop()) for x in(-1,1)]
+    for x in(-1,1):
+        w=P('wing.'+('L' if x>0 else 'R'),sp,(x*.06,.16,.34)); w.tube([(0,0,.05),(x*.10,.05,-.28),(x*.16,.05,-.64)],.013,'pine',8,5); w.tube([(0,0,.05),(x*.26,.07,-.06),(x*.42,.06,-.34)],.012,'pine',8,5)
+        for k in range(3): w.cloth(lambda u,v,k=k:(x*(.02+(.13+.115*k*(.4+.6*v)+.13*u*(.35+.65*v))*v**.7*.95),.055+.02*k+.02*math.sin(7*v+u*3),.04-(.68-.13*k-.12*u)*v),6,12,'redsail' if k!=1 else 'linen',.007,col=None if k!=1 else 'e3ae3c',uvscale=(.2,.6))
+        fa=p['fore_arm.'+('L' if x>0 else 'R')]; fa.lathe([(.05,-.03),(.066,-.03),(.066,-.022),(.056,-.018),(.056,.018),(.066,.022),(.066,.03),(.05,.03)],(0,0,-.165),'pine',seg=22); fa.ring(.062,.05,.032,(0,0,-.165),'redsail',seg=22)
+    return p,std()
+def coat(p,g,col,trim='c9a24a',long=True,m='linen'):
+    sp,h=p['spine'],p['hips']; sheet(sp,-84,264,.390,-.03,.190*g,.146*g,m,col,wave=0,tint=1); L=-.60 if long else -.20
+    for a,b in((-84,30),(150,264)): sheet(h,a,b,.085,L,.186*g,.150*g,m,col,flare=.30 if long else .16,wave=.012,n=16,k=14)
+    sheet(h,30,150,.085,L,.186*g,.150*g,m,col,flare=.30 if long else .16,wave=.012,n=16,k=14); sp.torus(.092,.024,(0,0,.415),m,col=col,seg=26,ms=8); h.push(scale=(1,.8,1)); h.ring(.205*g,.17*g,.045,(0,0,.075),'leather',seg=36); h.stack.pop(); h.box((.06,.02,.055),(0,-.168*g,.075),'brass',bev=.008)
+    for i in range(3): [sp.sphere(.011,(x*.045,-.150*g+.002*i,.10+.09*i),'brass',10) for x in(-1,1)]
+    return sp,h
+def eungyeol():
+    p=human('eungyeol',dict(skin='ecc3a4',hair='241d22',style='bun',streak='efece6',shirt='26365c',pants='1c2540',gloves=('f6f3ec','f6f3ec'),sleeve='long',trim='c9a24a',smile=-.15,brow=.7,lid=14,blush='c79a88',iris='3a4152',boottint='3a3a44',hand=1.1)); sp,h=coat(p,1.0,'26365c')
+    for i in range(48): # tick marks along the hem
+        a=rad(-84+348*i/47); w=1.30*1.0; h.push((.186*w*1.012*math.cos(a),.150*w*1.012*math.sin(a),-.565),(0,0,math.degrees(math.atan2(math.sin(a)/.150,math.cos(a)/.186))+90)); h.box((.005,.006,.045 if i%4 else .075),(0,0,.0 if i%4 else .014),'brass',bev=.001); h.stack.pop()
+    sp.push((.080,-.150,.255),(6,0,10)); sp.box((.062,.008,.055),(0,0,-.02),'linen',bev=.003,col='1f2c4c'); sp.box((.048,.004,.050),(0,-.002,.018),'paper',(0,6,0),bev=.001); sp.torus(.013,.0035,(0,-.006,.024),'yellow','y',16,6); sp.stack.pop(); [ell(p['head'],(.026,.008,.008),(x*.056,-.150,.147),col='a87f78',seg=10) for x in(-1,1)]
+    ha=p['hand.R']; ha.push((0,-.030,-.085)); ha.cyl(.014,1.75,(0,0,.24),'navy',seg=14); ha.torus(.030,.008,(0,0,1.13),'brass','y',22,8); ha.prism([(-.010,0),(-.055,.16),(-.016,.24),(0,.46),(.016,.24),(.055,.16),(.010,0)][::-1],.018,(0,0,1.15),'brass',rot=(90,0,0),bev=.005); ha.sphere(.022,(0,0,-.62),'brass',14); ha.stack.pop()
+    st=lambda f:(lambda t:{**f(t),'upper_arm.R':((-26,14,0),Z),'fore_arm.R':((-46,0,0),Z),'hand.R':((70,-14,0),Z)}); c=std(); c['idle']=(4,st(C.idle(.4,6))); c['walk']=(1.2,st(C.walk(20,12,.012,0,6,0,32))); c['talk']=(3.4,st(C.idle(.8,6))); c.pop('run'); c.pop('work'); return p,c
+def seorin():
+    p=human('seorin',dict(skin='dba77f',hair='1e1a1f',style='crop',shirt='2b3c66',pants='23293a',sleeve='long',trim='c9a24a',gloves=('leather','leather'),smile=-.1,brow=1,iris='4b3a2c',boottint='4a4650')); sp,h=coat(p,1,'2b3c66',long=False); [sp.sphere(.0035,(-.075+.008*i,-.152,.27),'dark',6) for i in(0,2)]; p['head'].tube([(.050,-.158,.262),(.064,-.156,.232),(.070,-.150,.205)],.0036,'paint',6,3,col='f0cdb4')
+    p['fore_arm.L'].box((.05,.055,.06),(0.03,-.045,-.15),'brass',bev=.012); p['fore_arm.L'].cyl(.020,.012,(.03,-.075,-.15),'amber','y',14)
+    for s,k in(('L',1),('R',-1)): ha=p['hand.'+s]; ha.push((0,-.03,-.085),(90,0,0)); ha.cyl(.014,.15,(0,0,0),'leather',seg=12); ha.lathe([(0,-.09),(.018,-.09),(.022,-.075),(.012,-.066),(0,-.066)],m='brass',seg=14); ha.torus(.026,.006,(0,0,.085),'brass',seg=18,ms=6); ha.prism([(-.010,0),(-.008,.62),(0,.80),(.008,.62),(.010,0)][::-1],.007,(0,0,.09),'steel',rot=(90,0,0),bev=.002); ha.torus(.018,.005,(0,0,.60),'brass','y',14,6); ha.stack.pop()
+    c=std(); ad=lambda f:(lambda t:(lambda r:{**r,'spine':((r.get('spine',(Z,Z))[0][0]+9,)+tuple(r.get('spine',(Z,Z))[0][1:]),Z)})(f(t))); c={k:(l,ad(f)) for k,(l,f) in c.items() if k!='work'}; return p,c
+def dodam():
+    p=human('dodam',dict(skin='d9a27a',hair='ece8e0',style='crop',shirt='c4b594',pants='54483c',sleeve='long',smile=-.1,brow=.8,lid=16,wrinkle=True,blush='b0745a',iris='54442f',girth=.96)); sp,h=coat(p,.98,'4d4238',long=True); [ (sp.box((.07,.006,.07),(x,-.150,z),'linen',(0,9,0),bev=.003,col=c)) for x,z,c in((.10,.12,'7a6248'),(-.095,.24,'6a5a66'))]
+    ra=p['fore_arm.R']; [ra.torus(.053,.012,(0,0,-.17-.018*i),'linen',seg=18,ms=8,col='dd8052',rot=(8*i,6,0)) for i in range(3)]; [ra.tube([(.05,0,-.19),(.085,-.02,-.24),(.08,-.02,-.31)],.013,'linen',8,4,flat=.4,r2=.018,col='dd8052')]
+    la=p['fore_arm.L']; ua=p['upper_arm.L']; [la.box((.016,.026,.20),(.058*math.cos(a),.058*math.sin(a),-.11),'brass',(0,0,math.degrees(a)),bev=.005) for a in(0,1.57,3.14,4.71)]; [la.ring(.070,.055,.026,(0,0,z),'brass',seg=24) for z in(-.03,-.19)]; [ua.box((.016,.026,.16),(.062*math.cos(a),.062*math.sin(a),-.13),'brass',(0,0,math.degrees(a)),bev=.005) for a in(0,1.57,3.14,4.71)]; ua.ring(.074,.058,.026,(0,0,-.06),'brass',seg=24); la.cyl(.024,.17,(0,0,0),'steel','x',14)
+    c=std(); ti=lambda f:(lambda t:(lambda r:{**r,'spine':((r.get('spine',(Z,Z))[0][0]+4,r.get('spine',(Z,Z))[0][1]+6,r.get('spine',(Z,Z))[0][2]),Z)})(f(t))); c={k:(l,ti(f)) for k,(l,f) in c.items()}; c['hold']=(3,lambda t:{'spine':((10+S(t),6,14),Z),'head':((6,0,-14),Z),'upper_arm.L':((-82+S(t,2),-10,0),Z),'fore_arm.L':((-14,0,0),Z),'upper_arm.R':((6,8,0),Z),'fore_arm.R':((-20,0,0),Z),'thigh.L':((-20,0,0),Z),'shin.L':((18,0,0),Z),'thigh.R':((14,0,0),Z)}); return p,c
+def haeon():
+    p=human('haeon',dict(skin='f5d3bb',hair='2b2028',style='bob',shirt='2c3d68',pants='d9d2c4',sleeve='long',smile=1,eye=1.14,iris='4a3a5a',girth=.92,headw=1.05,arm=.92,hand=1.05)); sp,h=p['spine'],p['hips']; sheet(sp,-76,256,.385,-.05,.186,.146,'linen','2c3d68',wave=0,flare=.10); sheet(h,0,360,.10,-.46,.158,.126,'linen','e9e1cf',flare=.40,wave=.014,n=36,k=14); sheet(h,-76,256,.10,-.10,.196,.154,'linen','2c3d68',flare=.10,n=30); [sp.sphere(.012,(.05,-.142,.06+.08*i),'pine',10) for i in range(4)]
+    for s,k in(('L',1),('R',-1)): si=p['shin.'+s]; [si.box((.012,.026,.27),(x*.078,0,-.13),'pine',bev=.004) for x in(-1,1)]; [si.ring(.086,.066,.022,(0,0,z),'leather',seg=22) for z in(-.05,-.20)]
+    ha=p['hand.L']; ha.push((-.10,-.075,-.075),(-74,0,0)); ha.cloth(lambda u,v:(-.10+.2*u,-.07+.14*v,.006*math.sin(5*u+3*v)),8,6,'paper',.002); [ha.torus(.012+.010*i,.0032,(0,0,.008),'yellow',seg=20,ms=5) for i in range(3)]; ha.stack.pop(); c=std(); c['idle']=(3.4,lambda t:{**C.idle(1,9)(t),'upper_arm.L':((-34+2*S(t),4,0),Z),'fore_arm.L':((-70,0,24),Z)}); c['walk']=(1.3,C.walk(14,14,.014,1,9,0,18)); c.pop('run'); c.pop('jump'); return p,c
+HT=dict(ieum=1.75,makdong=1.72,guwol=1.52,kongi=1.12,narae=1.60,eungyeol=1.76,seorin=1.72,dodam=1.70,haeon=1.16)
+A=dict(ieum=ieum,makdong=makdong,guwol=guwol,kongi=kongi,narae=narae,eungyeol=eungyeol,seorin=seorin,dodam=dodam,haeon=haeon)
+GAME=dict(ieum='player',makdong='npc_miller',guwol='npc_smith',kongi='npc_kid')
+def go(n):
+    p,c=A[n](); base=max((p['head'].world@v.co).z for v in p['head'].bm.verts); game=RB.PRE=='game'; k=(1.556 if game and n=='kongi' else HT[n])/base; rescale(k); print('TRIS',n,tris(),'k=%.2f'%k); build_rigged(n,c,ao=.12,lk=k); export(f"{OUT}/game/{GAME[n]}.glb" if game else f'{OUT}/characters/{n}.glb',True)
+if __name__=='__main__':
+    for n in sys.argv[1:]: go(n)

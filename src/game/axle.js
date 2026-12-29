@@ -33,8 +33,8 @@ const ENDS = {
   D: { title: '엔딩 D. 홀로', text: ['세상은 다시 돈다. 의자 하나에 앉은 사람 덕분에.', '아직 빈자리가 있습니다.'] },
 };
 const back = '이야기는 선택 앞으로 돌아갑니다. 큰태엽의 머리를 다시 누르면 다르게 정할 수 있습니다.';
-function missing(g) { const o = []; if (storyVar(g, 'ddalkkak_trust') < 6) o.push('딸깍에게 더 묻고, 더 기다려 줄 수 있었다'); if (storyVar(g, 'bells_returned') < 40) o.push('종방의 선반에는 아직 종이 많이 남아 있다'); if (earned(g) < 3) o.push('감개 몇 곳은 아직 물과 바람으로 돈다'); if (storyVar(g, 'eungyeol_open') < 2 && storyVar(g, 'shwim_open') < 2) o.push('두 사람 가운데 누구의 마음도 얻지 못했다'); return o; }
-function close(g, k) { const E = ENDS[k]; g.flags['end' + k] = 1; g.emit('ending', { act: { ...E, next: k === 'D' && missing(g).length ? `${missing(g).join('. ')}. ${back}` : back } }); g.save(); }
+function missing(g) { const o = []; if (storyVar(g, 'ddalkkak_trust') < 6) o.push('딸깍과 마지막 모닥불 곁에 가만히 앉아 있어 볼 수 있다'); if (storyVar(g, 'bells_returned') < 40) o.push('쇠못벌의 받침에게 돌려줄 종이 아직 많이 남아 있다'); if (earned(g) < 3) o.push('감개 몇 곳은 아직 물과 바람으로 돈다. 증기 기관이나 볕돌 화덕으로 바꿀 수 있다'); if (storyVar(g, 'eungyeol_open') < 2 && storyVar(g, 'shwim_open') < 2) o.push('감는 방의 은결이나 쉼 곁에서, 아무 말 없이 들어 줄 수 있다'); return o; }
+function close(g, k) { const E = ENDS[k]; g.flags['end' + k] = 1; g.emit('ending', { act: { ...E, next: k && missing(g).length ? `${missing(g).join('. ')}. ${back}` : back } }); g.save(); }
 function decide(g, k) {
   if (k === 'A') g.scene_('S39', () => close(g, 'A')); else if (k === 'B') { g.quietAxle = true; g.scene_('S40', () => { g.quietAxle = false; close(g, 'B'); }); }
   else if (k) { const C = ready(g); g.scene_(C ? 'S41a' : 'S42a', () => { if (C) { g.flags.shift = 1; delete g.flags.alone; } else g.flags.alone = 1; g.beats = {}; g.emit('decide', {}); g.toast(C ? '다섯 자리에 사람이 앉았다. 의자에 힘을 보내자' : '아무도 오지 않는다. 그래도 의자에 힘을 보내자'); g.save(); }); }
@@ -46,10 +46,22 @@ export function seatTalk(g, n) { // 앉은 사람의 떨림을 맞춘다. 대화
 }
 function solo(g) { g.emit('tuneopen', { title: '다섯 자리, 한 사람', text: '손잡이 다섯 개를 줄로 묶어 혼자 잡는다. 다섯 박자를 차례로 맞춘다.', stages: BEATS, then: () => g.scene_('S42b', () => { delete g.flags.alone; g.prog = [0, g.prog[1], 0]; g.emit('quest', {}); close(g, 'D'); }) }); }
 
+// 곁에 있기: 한 번 결말을 본 뒤에는, 놓친 믿음을 가만히 머무는 것으로 되찾을 수 있다
+export const SIT = 20;
+export function sitStep(g, dt) {
+  const p = g.player; if (!is(g, 'awake') || g.prog[0] >= 1 || !(g.flags.endA || g.flags.endB || g.flags.endD) || g.talking || g.busyTalk || p.dead) { g.sitT = 0; return; }
+  const F = AXLE.fire, near = id => { const n = g.mobs.npcs.find(q => q.id === id); return n && Math.hypot(p.x - n.x, p.z - n.z) < 3.5 && Math.abs(p.y - n.y) < 3; };
+  const k = Math.hypot(p.x - F.x, p.z - F.z) < 7 && p.y > 25 ? 'ddalkkak_trust' : near('eungyeol_x') ? 'eungyeol_open' : near('shwim_x') ? 'shwim_open' : null;
+  if (!k || p.moving || g.mining || g.swing > 0 || (g.flags[k] || 0) >= (k === 'ddalkkak_trust' ? 6 : 2)) { g.sitT = 0; return; }
+  if (!g.sitT) g.toast('가만히 있으니 곁의 숨소리가 들린다'); g.sitT = (g.sitT || 0) + dt; if (g.sitT < SIT) return;
+  g.sitT = 0.001; g.flags[k] = (g.flags[k] || 0) + 1; sfx('ring'); g.particles.burst(p.x, p.y + 1.4, p.z, 14, ['#ffd35c', '#7fe3d2'], 2, { glow: 1, g: -0.5 });
+  const full = g.flags[k] >= (k === 'ddalkkak_trust' ? 6 : 2); g.toast(k === 'ddalkkak_trust' ? (full ? '딸깍이 어깨에 기대어 왔다. 이제 묻지 않아도 안다' : '딸깍이 조금 더 가까이 앉았다') : k === 'eungyeol_open' ? (full ? '은결이 외우던 숫자를 멈추고, 이름을 하나 말했다' : '은결이 숨을 길게 내쉬었다') : full ? '쉼이 처음으로 먼저 말했다. 고맙습니다' : '쉼이 고개를 조금 기울였다', 'done'); g.save();
+}
+
 export function axleStep(g, dt) {
   // 번 힘으로 돌아가는 감개 세기: 종방에서 빌린 힘의 뜻을 안 뒤부터
   if ((g.eT = (g.eT || 0) - dt) < 0) { g.eT = 1; if (g.flags.soe && !g.flags.earn_soe) g.flags.earn_soe = 1; if (g.flags.truth && !g.flags['earn_' + g.region]) for (const e of g.world.entities.values()) if (e.type === 'winder' && e.rpm && e.net && !e.net.borrow && EARN.includes(g.region)) { g.flags['earn_' + g.region] = 1; sfx('quest'); g.gainXp(1000); g.toast(`이곳의 감개가 번 힘으로 돈다. 바꾼 감개 ${earned(g)}곳`, 'done'); g.particles.burst(e.x + 0.5, e.y + 1.6, e.z + 0.5, 30, ['#ffd35c', '#7fe3d2'], 4, { glow: 1 }); } }
-  if (g.region !== 'axle') return; const p = g.player, w = g.world;
+  if (g.region !== 'axle') return; const p = g.player, w = g.world; sitStep(g, dt);
   // 큰태엽의 숨: 넉 초에 한 번. 손을 뗀 결말에서만 멎는다
   if (!g.quietAxle && (g.kung = (g.kung ?? 2) - dt) < 0) { g.kung = 4; sfx('boom', 9 + Math.max(0, p.y - 3) * 0.5 + Math.max(0, Math.hypot(p.x - 96, p.z - 96) - 20) * 0.2); if (p.y < 24) g.shake = Math.max(g.shake, 0.1); }
   if ((g.fT = (g.fT || 0) - dt) < 0) { g.fT = 0.12; if (Math.hypot(p.x - 96, p.z - 139) < 40) g.particles.add(96.5 + (Math.random() - 0.5) * 0.5, 28.1, 139.5 + (Math.random() - 0.5) * 0.5, { vy: 1.2, g: -0.5, col: Math.random() < 0.5 ? '#ffd35c' : '#ff8a3c', glow: 1, size: 0.09, life: 0.9 }); }

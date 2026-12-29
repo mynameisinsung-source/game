@@ -6,7 +6,7 @@ import { generateAxle, AXLE, AXLE_FIXED, GATES, CHAIRS } from '../src/world/axle
 import { generate } from '../src/world/worldgen.js';
 import { generateBaram, BARAM_FIXED } from '../src/world/baram.js';
 import { QUESTS_X, NPCS_X, SCENES_X, PLATE_X } from '../src/data/axle-story.js';
-import { ready, holds } from '../src/game/axle.js';
+import { ready, holds, sitStep } from '../src/game/axle.js';
 import { ART_KEYS } from '../src/ui/endart.js';
 import { B } from '../src/data/blocks.js';
 
@@ -20,3 +20,9 @@ test('문 세 개를 지나야만 맨 아래로 내려갈 수 있다', () => {
 test('물레골과 바람턱의 감개 자리는 어느 씨앗에서나 비어 있다', () => { for (const s of [3, 11, 58]) { const a = generate(new World(s)); assert.ok(!SOLID[a.get(51, 31, 58)] && !SOLID[a.get(51, 32, 58)] && SOLID[a.get(51, 30, 58)], `mul ${s}`); const b = generateBaram(new World(s)), [, x, y, z] = BARAM_FIXED.find(f => f[0] === 'winder'); assert.ok(!SOLID[b.get(x, y, z)] && SOLID[b.get(x, y - 1, z)], `baram ${s}`); } });
 test('결말 조건과 그림, 대본', () => { const g = { flags: { ddalkkak_trust: 6, eungyeol_open: 2, earn_mul: 1, earn_soe: 1, earn_salt: 1 }, stats: { back: 30 } }; assert.ok(ready(g)); g.stats.back = 20; assert.ok(!ready(g)); g.stats.back = 30; g.flags.eungyeol_open = 0; assert.ok(!ready(g)); g.flags.shwim_open = 2; assert.ok(ready(g)); assert.ok(holds(g, undefined));
   for (const [k, s] of Object.entries(SCENES_X)) for (const t of s.steps) { if (t.art) assert.ok(ART_KEYS.includes(t.art), `${k} ${t.art}`); if (t.type === 'line' || t.type === 'action') assert.ok(t.text, k); } assert.equal(PLATE_X.length, AXLE_FIXED.filter(f => f[0] === 'nameplate').length); assert.equal(CHAIRS.length, 5); });
+test('결말을 본 뒤 가만히 곁에 있으면 놓친 믿음을 되찾는다', () => {
+  const flags = { endD: 1, ddalkkak_trust: 4 }, p = { x: AXLE.fire.x, y: 27, z: AXLE.fire.z, moving: false }, npcs = [{ id: 'eungyeol_x', x: 92.5, y: 3, z: 86.5 }];
+  const g = { region: 'axle', quest: { id: 'awake' }, prog: [0, 0, 0], flags, player: p, swing: 0, mobs: { npcs }, toast() {}, save() {}, particles: { burst() {} } }, run = s => { for (let i = 0; i < s * 10; i++) sitStep(g, 0.1); };
+  run(10); p.moving = true; run(1); p.moving = false; run(15); assert.equal(flags.ddalkkak_trust, 4); run(60); assert.equal(flags.ddalkkak_trust, 6);
+  Object.assign(p, { x: 93.5, y: 3, z: 87 }); run(70); assert.equal(flags.eungyeol_open, 2); delete flags.endD; flags.ddalkkak_trust = 0; Object.assign(p, { x: AXLE.fire.x, y: 27, z: AXLE.fire.z }); run(60); assert.equal(flags.ddalkkak_trust, 0);
+});

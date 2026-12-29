@@ -1,6 +1,6 @@
 # 3D 모델
 
-`docs/story/`의 외형 설명을 보고 만든 GLB 모델 131개입니다. 모두 Blender(bpy) 스크립트로 만들었고, 원본 스크립트는 `tools/modeling/`에 있습니다.
+`docs/story/`의 외형 설명을 보고 만든 GLB 모델 139개입니다. 모두 Blender(bpy) 스크립트로 만들었고, 원본 스크립트는 `tools/modeling/`에 있습니다.
 
 > 사람 캐릭터(이음, 배막동, 구월, 콩이, 나래, 표은결, 서린, 도담, 해온, 한솔, 두리, 배달꾼)는 **임시 모델**입니다. Higgsfield로 만든 모델이 준비되면 같은 파일 이름과 동작 이름으로 바꿔 넣으면 됩니다.
 
@@ -81,6 +81,23 @@
 | `npc_courier.glb` | 0.57 × 1.72 × 0.53 | 36,296 | 배달꾼: attack, hit, idle, jump, run, talk, walk, wind_down, work |
 
 줄기둥과 이정표는 바닥이 칸의 아래면이고 위로 칸을 넘어갑니다. 고름바퀴는 지름 2.1m입니다.
+
+## 게임용: 3막 쇠못벌
+
+![3막](../../docs/models/act3.jpg)
+
+| 파일 | 크기 | 삼각형 | 동작·움직이는 조각 |
+|---|---|---|---|
+| `crusher.glb` | 1.03 × 1.06 × 1.00 | 18,944 | 분쇄기: spin_rollerA, spin_rollerB (서로 반대로 돌림) |
+| `gripper.glb` | 1.60 × 1.65 × 0.97 | 12,848 | 집게팔: part1_arm (칸 가운데에서 Y축 회전, 집게 끝은 +X로 약 0.95) |
+| `sunfire.glb` | 1.08 × 1.28 × 1.00 | 12,488 | 볕돌 화덕: part1_fire (켜졌을 때만 보임), spin_shaft |
+| `bigclaw.glb` | 2.43 × 4.92 × 1.00 | 25,324 | 큰 집게 기둥: part1_arm (Y축 회전, +X로 약 1.36) |
+| `winder.glb` | 1.00 × 1.99 × 1.00 | 21,136 | 감개: spin_drum |
+| `npc_bongchul.glb` | 0.61 × 2.03 × 0.52 | 46,690 | 봉출: attack, hit, idle, jump, run, sit, talk, walk, wind_down, work |
+| `npc_junker.glb` | 0.53 × 1.70 × 1.10 | 44,578 | 고물상: attack, hit, idle, jump, run, sit, talk, walk, wind_down, work |
+| `npc_waker.glb` | 0.87 × 1.75 × 0.45 | 39,108 | 깨어난 울림이: hit, idle, sit, talk, walk, wind_down |
+
+분쇄기 톱니 굴림대의 중심은 z ±0.205, 화덕 축은 y 0.14, 감개 원통은 y 0.55입니다. 기둥과 감개는 바닥이 칸의 아래면이고 위로 칸을 넘어갑니다.
 
 ## 캐릭터
 

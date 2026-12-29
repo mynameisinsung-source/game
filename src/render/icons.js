@@ -70,7 +70,7 @@ export function buildIcons(renderer) {
         if (b.kind === 'cross') { const s = TILE_CANVAS[TILE[b.tiles.side]]; g.drawImage(s, 0, 0, S, S); }
         else root.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), ['side', 'side', 'top', 'bottom', 'side', 'side'].map(f => new THREE.MeshLambertMaterial({ map: tex(b.tiles[f]), alphaTest: 0.4 }))));
       } else {
-        for (const part of MACHINE_MODELS[k]) { const m = new THREE.Mesh(part.g.geo ? (part.geo ??= part.g.geo()) : part.g, mat); m.matrixAutoUpdate = false; part.a?.({ angle: 0, rpm: 0, x: 0, y: 0, z: 0, burn: 1, aim: 0 }, 0, m.matrix); root.add(m); }
+        for (const part of MACHINE_MODELS[k]) { const m = new THREE.Mesh(part.geo ??= part.g.geo(), part.flat || mat); m.matrixAutoUpdate = false; part.a?.({ angle: 0, rpm: 0, x: 0, y: 0, z: 0, burn: 1, aim: 0 }, 0, m.matrix); root.add(m); }
         zoom = { waterwheel: 1.5, windmill: 3.6, big_cog: 1.25 }[k] || 0.95;
         root.rotation.y = MACHINES[k].place === 'axis' ? 0.5 : -0.35;
       }
@@ -108,6 +108,6 @@ export function itemMesh(k) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), ['side', 'side', 'top', 'bottom', 'side', 'side'].map(f => new THREE.MeshLambertMaterial({ map: tex(b.tiles[f]), alphaTest: 0.4 }))); m.userData.block = true; return m;
   }
   const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  for (const p of MACHINE_MODELS[k]) { const m = new THREE.Mesh(p.geo ??= p.g.geo(), p.mat || mat); m.matrixAutoUpdate = false; p.a?.({ angle: 0, rpm: 0, x: 0, y: 0, z: 0, burn: 0, aim: 0 }, 0, m.matrix); g.add(m); }
+  for (const p of MACHINE_MODELS[k]) { const m = new THREE.Mesh(p.geo ??= p.g.geo(), p.flat || mat); m.matrixAutoUpdate = false; p.a?.({ angle: 0, rpm: 0, x: 0, y: 0, z: 0, burn: 0, aim: 0 }, 0, m.matrix); g.add(m); }
   g.scale.setScalar({ windmill: 0.25, waterwheel: 0.5, big_cog: 0.6 }[k] || 0.95); const o = new THREE.Group(); o.add(g); o.userData.block = true; return o;
 }

@@ -86,8 +86,8 @@ export function generate(world, progress = () => {}) {
     for (let a = 0; a < 2; a++) for (let c = 0; c < 2; c++) for (let k = 0; k < 3; k++) G(v.x + a, y + k, v.z + c, B[v.b]);
   }
   // 낡은 탑: 안에 상자가 있다 (상자는 game.js가 놓는다)
-  world.towers = [];
-  for (let i = 0; i < 400 && world.towers.length < 11; i++) {
+  world.towers = []; // 탑이 없던 때의 저장(gen 1)은 지형이 바뀌지 않게 건너뛴다
+  for (let i = 0; world.gen !== 1 && i < 400 && world.towers.length < 11; i++) {
     const a = rand() * 6.283, d = 30 + rand() * 50, x = Math.round(96 + Math.cos(a) * d), z = Math.round(96 + Math.sin(a) * d); if (x < 8 || z < 8 || x > W - 9 || z > W - 9) continue; const h = height[x + z * W];
     if (h <= WL + 1 || !clearOf(x, z, 5) || (Math.abs(x - 117) < 14 && Math.abs(z - 96) < 14) || world.towers.some(t => Math.hypot(t.x - x, t.z - z) < 22)) continue;
     const top = 5 + ((rand() * 4) | 0);

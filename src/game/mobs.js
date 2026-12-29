@@ -70,10 +70,10 @@ export class Mobs {
         const sees = !p.dead && d < (m.angry ? 30 : 15) && Math.abs(dy) < 8, tgt = m.t.breaker && !(sees && (d < 6 || m.angry)) ? m.lure : null;
         if (tgt && w.entity(tgt.x, tgt.y, tgt.z) === tgt) {
           const td = Math.hypot(tgt.x + 0.5 - m.x, tgt.z + 0.5 - m.z); this.walk(m, dt, tgt.x + 0.5, tgt.z + 0.5, td > 1.5 ? m.t.speed : 0);
-          if (td < 2 && m.cool <= 0) { m.cool = m.t.rate; m.atk = 0.01; tgt.hp = (tgt.hp ?? 100) - 20; g.particles.burst(tgt.x + 0.5, tgt.y + 0.8, tgt.z + 0.5, 8, ['#ffd35c', '#a8784a'], 3); sfx('hit', g.dist(m)); g.emit('siege', { e: tgt }); if (tgt.hp <= 0) g.breakMachine(tgt, true); }
+          if (td < 2 && m.cool <= 0) { m.cool = m.t.rate; m.atk = 0.01; tgt.hp = (tgt.hp ?? 160) - 20; g.particles.burst(tgt.x + 0.5, tgt.y + 0.8, tgt.z + 0.5, 8, ['#ffd35c', '#a8784a'], 3); sfx('hit', g.dist(m)); g.emit('siege', { e: tgt }); if (tgt.hp <= 0) g.breakMachine(tgt, true); }
         } else if (sees) {
           const stop = m.t.ranged ? 8 : m.t.reach * 0.75; this.walk(m, dt, p.x, p.z, d > stop ? m.t.speed : m.t.ranged && d < 5 ? -m.t.speed : 0); m.yaw = turn(m.yaw, Math.atan2(dx, dz), dt * 8);
-          if (m.cool <= 0 && d < m.t.reach && Math.abs(dy) < 2.4 + (m.t.ranged ? 6 : 0)) { m.cool = m.t.rate; m.atk = 0.01; if (m.t.ranged) this.shoot(m.x, m.y + 1.2, m.z, p.x, p.y + 1, p.z, 11, m.t.dmg * m.k, true); else m.strike = 0.28; }
+          if (m.cool <= 0 && d < m.t.reach && Math.abs(dy) < 2.4 + (m.t.ranged ? 6 : 0)) { m.cool = m.t.rate; m.atk = 0.01; if (m.t.ranged) this.shoot(m.x, m.y + 1.2, m.z, p.x, p.y + 1, p.z, 11, m.t.dmg * m.k, true); else { m.strike = m.kind === 'hollow' ? 0.45 : 0.32; g.particles.burst(m.x, m.y + m.h + 0.15, m.z, 5, ['#ff5a3a', '#ffd35c'], 1.2, { glow: 1 }); } }
         } else { if ((m.wander -= dt) <= 0) { m.wander = R(2, 5); m.go = Math.random() < 0.6; m.tx = m.x + R(-7, 7); m.tz = m.z + R(-7, 7); } this.walk(m, dt, m.tx ?? m.x, m.tz ?? m.z, m.go ? m.t.speed * 0.4 : 0); }
         if (m.strike > 0 && (m.strike -= dt) <= 0 && d < m.t.reach + 0.4 && Math.abs(dy) < 2) p.hurt(m.t.dmg * m.k, dx / (d || 1), dz / (d || 1));
         if (w.lightAt(m.x, m.y + 1, m.z) >> 4 > 13 && g.sky.night < 0.2 && m.kind !== 'rustbug') { m.hp -= dt * 9; if (Math.random() < dt * 5) g.particles.steam(m.x, m.y + m.h, m.z); if (m.hp <= 0) { m.p.remove(); m.gone = true; g.particles.burst(m.x, m.y + 1, m.z, 10, ['#c8713c', '#8e979d']); continue; } }
@@ -87,7 +87,7 @@ export class Mobs {
   targets(dt) {
     if ((this.lt = (this.lt || 0) - dt) > 0) return; this.lt = 1.5; const hs = this.list.filter(m => m.t.breaker && !m.dead); if (!hs.length) return;
     const run = [...this.game.world.entities.values()].filter(e => e.rpm && e.type !== 'shaft' && !e.fixed);
-    for (const m of hs) { m.lure = null; let bd = 34; for (const e of run) { const d = Math.hypot(e.x - m.x, e.z - m.z) + Math.abs(e.y - m.y) * 2; if (d < bd) { bd = d; m.lure = e; } } }
+    for (const m of hs) { m.lure = null; let bd = 24; for (const e of run) { const d = Math.hypot(e.x - m.x, e.z - m.z) + Math.abs(e.y - m.y) * 2; if (d < bd) { bd = d; m.lure = e; } } }
   }
   // 등 톱니: 체력이 3분의 1씩 깎일 때마다 하나가 멈추고 무릎을 꿇는다
   gearStop(m) {
@@ -128,12 +128,12 @@ export class Mobs {
       const d = Math.hypot(p.x - n.x, p.z - n.z); if (d > 60) { n.p.root.visible = false; continue; } n.p.root.visible = true;
       if (d < 4) { this.walk(n, dt, n.x, n.z, 0); n.yaw = turn(n.yaw, Math.atan2(p.x - n.x, p.z - n.z), dt * 5); }
       else { if ((n.wait -= dt) <= 0) { n.wait = R(3, 8); n.go = Math.random() < 0.5; n.tx = n.hx + R(-2, 2); n.tz = n.hz + R(-2, 2); } const far = Math.hypot((n.tx ?? n.x) - n.x, (n.tz ?? n.z) - n.z) > 0.3; this.walk(n, dt, n.tx ?? n.x, n.tz ?? n.z, n.go && far ? 1.1 : 0); }
-      n.p.pose(dt, w, { ...n, speed: Math.hypot(n.vx, n.vz) });
+      n.p.pose(dt, w, { ...n, speed: Math.hypot(n.vx, n.vz), act: d < 4 && g.busyTalk ? 'talk' : null });
     }
     const c = this.pal, d = Math.hypot(p.x - c.x, p.z - c.z);
     if (!g.flags.pal) { c.yaw = 3.14 + Math.sin(g.time * 1.5) * 0.3; c.p.pose(dt, w, { ...c, speed: 0 }); if (Math.random() < dt * 0.8 && d < 16) { sfx('click', d); g.particles.add(c.x, c.y + 1, c.z, { col: '#7fe3d2', glow: 1, g: -0.8 }); } return; }
     if (d > 18 || Math.abs(c.y - p.y) > 9) { c.x = p.x - Math.sin(p.yaw) * 1.5; c.z = p.z - Math.cos(p.yaw) * 1.5; c.y = p.y + 0.5; c.vy = 0; if (BLOCKS[w.get(Math.floor(c.x), Math.floor(c.y), Math.floor(c.z))].solid) { c.x = p.x; c.z = p.z; } }
-    this.walk(c, dt, p.x, p.z, d > 2.6 ? Math.min(7, 1.5 + d) : 0); if (d < 2.6) c.yaw = turn(c.yaw, Math.atan2(p.x - c.x, p.z - c.z), dt * 4); c.p.pose(dt, w, { ...c, speed: Math.hypot(c.vx, c.vz), air: !c.ground });
+    this.walk(c, dt, p.x, p.z, d > 2.6 ? Math.min(7, 1.5 + d) : 0); if (d < 2.6) c.yaw = turn(c.yaw, Math.atan2(p.x - c.x, p.z - c.z), dt * 4); c.p.pose(dt, w, { ...c, speed: Math.hypot(c.vx, c.vz), air: !c.ground, act: (g.still || 0) > 12 ? 'sit' : null });
   }
   // 시선에 걸리는 사람이나 몹. {who, t}
   pick(o, v, max) {

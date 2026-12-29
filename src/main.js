@@ -27,7 +27,7 @@ renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(75, 1, 0.08, 900), hand = new THREE.Scene(), handCam = new THREE.PerspectiveCamera(60, 1, 0.01, 10);
 const hemi2 = new THREE.HemisphereLight('#fff', '#8a7a6a', 2), sun2 = new THREE.DirectionalLight('#fff4e0', 2.2); sun2.position.set(-1, 2, 2); hand.add(hemi2, sun2);
 let scale = mobile ? Math.min(1.5, devicePixelRatio) : Math.min(2, devicePixelRatio);
-const resize = () => { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(scale); renderer.setSize(w, h, false); camera.aspect = handCam.aspect = w / h; camera.fov = w < h ? 86 : 74; camera.updateProjectionMatrix(); handCam.updateProjectionMatrix(); }; addEventListener('resize', resize); resize();
+const resize = () => { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(scale); renderer.setSize(w, h, false); camera.aspect = handCam.aspect = w / h; camera.fov = w < h ? 86 : 74;  camera.updateProjectionMatrix(); handCam.updateProjectionMatrix(); }; addEventListener('resize', resize); resize();
 
 // ---- 준비
 progress(0.05); await tick();
@@ -53,7 +53,7 @@ function act(a, x) {
   if (a === 'esc') { if (ui.dlg) return; if (ui.open) ui.close(); else if (!input.locked) ui.show('menu'); return; } if (ui.dlg) return;
   const tab = { bag: 'craft', stats: 'stats', journal: 'journal' }[a]; if (tab) { if (ui.open === 'bag' && (a === 'bag' || ui.tab === tab)) ui.close(); else if (!ui.open || ui.open === 'bag') { ui.tab = tab; ui.show('bag'); } else ui.close(); return; }
   if (a === 'menu') { ui.open === 'menu' ? ui.close() : ui.show('menu'); return; } if (ui.busy) return;
-  if (a === 'cam') { settings.third = !settings.third; keep(); game.bark('3인칭전환', 600); } else if (a === 'rot') { game.rot = (game.rot + 1) % 12; } else if (a === 'drop') game.dropHeld(); else if (a === 'ring') game.ring(); else if (a === 'slot' || a === 'wheel') { game.inv.sel = a === 'slot' ? x : (game.inv.sel + x + 9) % 9; game.rot = 0; game.emit('inv', {}); }
+  if (a === 'cam') { settings.third = !settings.third; keep(); game.bark('3인칭전환', 600); } else if (a === 'dash') game.player.roll(input); else if (a === 'rot') { game.rot = (game.rot + 1) % 12; } else if (a === 'drop') game.dropHeld(); else if (a === 'ring') game.ring(); else if (a === 'slot' || a === 'wheel') { game.inv.sel = a === 'slot' ? x : (game.inv.sel + x + 9) % 9; game.rot = 0; game.emit('inv', {}); }
 }
 input.on = act;
 
@@ -89,13 +89,14 @@ function placeCamera(dt) {
 }
 const demo = { a: 2.2 };
 function frame(dt) {
+  if (playing && game.stop > 0) { game.stop -= dt; dt *= 0.06; } else if (playing && game.slow > 0) { game.slow -= dt; dt *= 0.35; }
   shared.uTime.value += dt; const p = game.player; input.poll();
   if (playing) {
     if (input.active && !p.dead) { const s = 0.0022 * input.sens; p.yaw -= input.dx * s; p.pitch = Math.max(-1.55, Math.min(1.55, p.pitch - input.dy * s)); }
     if (!busy || ui.open === 'machine' || p.dead) { placeCamera(0); game.update(dt, input); } input.clear(); placeCamera(dt); hold(game.inv.held?.k);
     preview(); guides(shared.uTime.value); body.root.visible = settings.third || p.dead > 0; if (body.root.visible) body.pose(dt, game.world, { x: p.x, y: smoothY, z: p.z, yaw: p.yaw, speed: Math.hypot(p.vx, p.vz), attack: game.swing > 0 ? 1 - game.swing : 0, pitch: p.pitch, dead: p.dead, air: !p.ground, flash: p.flash * 0.5 });
   } else { demo.a += dt * 0.03; game.factory.update(dt); const cx = 112, cz = 96; camera.position.set(cx + Math.sin(demo.a) * 26, 36, cz + Math.cos(demo.a) * 26); camera.lookAt(cx - 3, 25, cz); body.root.visible = false; wire.visible = ghost.visible = arrow.visible = false; for (const n of [...game.mobs.npcs, game.mobs.pal]) n.p.pose(dt, game.world, { ...n, speed: 0 }); }
-  const c = camera.position, far = settings.view * 16; terrain.update(c.x, c.z, mobile ? 5 : 7); machines.update(dt, shared.uTime.value, c.x, c.z, far); items.update(game.world, game.drops, camera, shared.uTime.value, sky.day, 40); particles.day = sky.day; particles.update(dt);
+  const c = camera.position, far = terrain.radius * 16; terrain.update(c.x, c.z, mobile ? 5 : 7); machines.update(dt, shared.uTime.value, c.x, c.z, far); items.update(game.world, game.drops, camera, shared.uTime.value, sky.day, 40); particles.day = sky.day; particles.update(dt);
   const under = BLOCKS[game.world.get(Math.floor(c.x), Math.floor(c.y + 0.12), Math.floor(c.z))].kind === 'water'; sky.update(game.clock, c, far, under);
   renderer.clear(); renderer.info.reset(); renderer.render(scene, camera);
   if (playing && !settings.third && !p.dead) {
@@ -103,8 +104,12 @@ function frame(dt) {
   }
   if (playing) ui.frame(dt, camera, v3);
 }
-// 느리면 해상도를 스스로 낮춘다
-let last = performance.now(), slow = 0, fps = 60; const loop = now => { requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; const dt = Math.min(0.05, raw); if (document.hidden) return; fps += (1 / Math.max(raw, 0.001) - fps) * 0.05; if (playing && raw < 0.3 && fps < 32) { slow += raw; if (slow > 4 && scale > 0.75) { scale *= 0.8; slow = 0; resize(); } } else slow = 0; frame(dt); }; requestAnimationFrame(loop);
+// 느리면 그림자, 해상도, 보이는 거리 순서로 스스로 낮춘다 (저장된 설정은 그대로 둔다)
+function lighter() {
+  if (renderer.shadowMap.enabled) { renderer.shadowMap.enabled = false; sky.setShadows(false); scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
+  else if (scale > 0.8) { scale = Math.max(0.75, scale * 0.8); resize(); } else if (terrain.radius > 3) terrain.radius--; else return; fps = 45;
+}
+let last = performance.now(), slow = 0, fps = 60; const loop = now => { requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; const dt = Math.min(0.05, raw); if (document.hidden) return; fps += (1 / Math.max(raw, 0.001) - fps) * 0.05; if (playing && raw < 0.3 && fps < 36) { slow += raw; if (slow > 3) { slow = 0; lighter(); } } else slow = 0; frame(dt); }; requestAnimationFrame(loop);
 addEventListener('visibilitychange', () => { if (document.hidden && playing) game.save(); }); addEventListener('pagehide', () => { if (playing) game.save(); });
 
 // ---- 첫 화면

@@ -7,6 +7,7 @@ export class Input {
   keyboard() {
     addEventListener('keydown', e => {
       if (e.target.matches?.('input')) return; if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code) || (this.active && e.ctrlKey && 'KeyS KeyD KeyW'.includes(e.code))) e.preventDefault(); if (e.repeat) return; this.keys[e.code] = true;
+      if (/^(Key[WASD]|Arrow\w+)$/.test(e.code)) { const t = performance.now(); if (this.tapK === e.code && t - this.tapT < 240) { this.on('dash'); this.tapK = null; } else { this.tapK = e.code; this.tapT = t; } } if (e.code === 'AltLeft') { e.preventDefault(); this.on('dash'); }
       const m = { KeyE: 'bag', KeyI: 'bag', KeyV: 'cam', F5: 'cam', KeyR: 'rot', KeyQ: 'drop', KeyF: 'ring', Escape: 'esc', KeyJ: 'journal', KeyC: 'stats', KeyM: 'menu', KeyG: 'use', Enter: 'next', Space: 'next' }[e.code]; if (e.code === 'F5') e.preventDefault(); if (m === 'use') { this.useNew = this.use = true; } else if (m) this.on(m, e); if (/^Digit[1-9]$/.test(e.code)) this.on('slot', +e.code[5] - 1);
     });
     addEventListener('keyup', e => { this.keys[e.code] = false; if (e.code === 'KeyG') this.use = false; }); addEventListener('blur', () => { this.keys = {}; this.fire = this.use = false; });
@@ -28,7 +29,7 @@ export class Input {
     addEventListener('touchmove', e => { for (const t of e.changedTouches) { if (t.identifier === sid) go(t); else if (t.identifier === lid) { const x = t.clientX - lx, y = t.clientY - ly; moved += Math.abs(x) + Math.abs(y); lx = t.clientX; ly = t.clientY; this.dx += x * 2.6; this.dy += y * 2.6; } } }, { passive: true });
     const end = e => { for (const t of e.changedTouches) { if (t.identifier === sid) { sid = null; this.ts = this.tf = 0; knob.style.transform = ''; } if (t.identifier === lid) { lid = null; clearTimeout(holdT); if (this.tapFire) { this.fire = this.tapFire = false; } else if (moved < 12 && performance.now() - lt < 300 && this.active) { this.useNew = true; } } } }; addEventListener('touchend', end); addEventListener('touchcancel', end);
     const hold = (id, a, b) => { $(id).addEventListener('touchstart', e => { e.preventDefault(); $(id).classList.add('on'); a(); }, { passive: false }); for (const v of ['touchend', 'touchcancel']) $(id).addEventListener(v, () => { $(id).classList.remove('on'); b?.(); }); };
-    hold('t-hit', () => { this.fire = this.fireNew = true; }, () => { this.fire = false; }); hold('t-use', () => { this.use = this.useNew = true; }, () => { this.use = false; }); hold('t-jump', () => { this.tj = true; }, () => { this.tj = false; }); hold('t-ring', () => this.on('ring')); hold('t-rot', () => this.on('rot'));
+    hold('t-hit', () => { this.fire = this.fireNew = true; }, () => { this.fire = false; }); hold('t-use', () => { this.use = this.useNew = true; }, () => { this.use = false; }); hold('t-jump', () => { this.tj = true; }, () => { this.tj = false; }); hold('t-dash', () => this.on('dash')); hold('t-ring', () => this.on('ring')); hold('t-rot', () => this.on('rot'));
     $('t-run').addEventListener('touchstart', e => { e.preventDefault(); this.trun = !this.trun; }, { passive: false }); this.runBtn = $('t-run');
   }
   poll() {

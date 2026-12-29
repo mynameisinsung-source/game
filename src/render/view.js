@@ -10,16 +10,20 @@ export const lightVec = (world, x, y, z, out) => { const l = world.lightAt(x, y,
 
 // ---- GLB 교체
 const glb = {};
+// GLB 재질을 블록 빛을 받는 재질로 바꾼다. 색, 그림, 정점 색은 그대로 쓴다.
+const relit = (mode, s, geo) => lit(mode, { color: s.color?.clone(), map: s.map || null, vertexColors: !!geo.attributes.color, side: s.side, transparent: s.transparent, opacity: s.opacity, alphaTest: s.alphaTest, emissive: s.emissive?.clone(), emissiveMap: s.emissiveMap || null, emissiveIntensity: s.emissiveIntensity ?? 1 }, { plain: true });
 export async function loadModels() {
   const entries = Object.entries(MODEL_FILES); if (!entries.length) return;
   const { GLTFLoader, cloneSkinned } = await import('../../vendor/gltf.min.js'), L = new GLTFLoader();
   await Promise.all(entries.map(async ([k, url]) => {
     try {
       const f = await L.loadAsync(url); glb[k] = { ...f, clone: () => cloneSkinned(f.scene) };
-      if (MACHINE_MODELS[k]) { // 이름이 spin_ 으로 시작하는 노드는 회전하고 나머지는 고정된다
-        f.scene.updateMatrixWorld(true); const parts = [];
-        f.scene.traverse(o => { if (!o.isMesh) return; let s = false; for (let p = o; p; p = p.parent) if (p.name.startsWith('spin_')) s = true; parts.push({ geo: o.geometry.clone().applyMatrix4(o.matrixWorld), mat: o.material, a: s ? (e, t, m) => m.makeRotationX(e.angle) : null }); });
-        MACHINE_MODELS[k] = parts;
+      if (MACHINE_MODELS[k]) { // 노드 이름: spin_ 은 X축으로 돌고, part숫자_ 는 임시 도형의 같은 번호 조각처럼 움직이고, 나머지는 고정된다
+        f.scene.updateMatrixWorld(true); const parts = [], old = MACHINE_MODELS[k], mats = new Map();
+        f.scene.traverse(o => { if (!o.isMesh) return; let a = null; for (let p = o; p; p = p.parent) { const n = /^part(\d+)_/.exec(p.name); if (n) { a = old[n[1]]?.a || null; break; } if (p.name.startsWith('spin_')) { a = (e, t, m) => m.makeRotationX(e.angle); break; } }
+          if (!mats.has(o.material)) mats.set(o.material, { mat: relit('inst', o.material, o.geometry), flat: new THREE.MeshLambertMaterial({ color: o.material.color, map: o.material.map, vertexColors: !!o.geometry.attributes.color }) }); // flat: 아이콘과 손에 든 모습
+          parts.push({ geo: o.geometry.clone().applyMatrix4(o.matrixWorld), ...mats.get(o.material), a }); });
+        if (parts.length) MACHINE_MODELS[k] = parts;
       }
     } catch (err) { console.warn('모델을 읽지 못해 임시 도형을 씁니다:', k, err); }
   }));
@@ -88,14 +92,15 @@ export class ItemView {
 export class Puppet {
   constructor(scene, kind, scale = 1) {
     this.kind = kind; this.root = new THREE.Group(); this.root.scale.setScalar(scale); scene.add(this.root); this.scene = scene; this.walk = 0; this.swing = 0; this.h = CHARACTERS[kind].h * scale;
-    if (glb[kind]) { this.model = glb[kind].clone(); this.root.add(this.model); this.mixer = new THREE.AnimationMixer(this.model); this.clips = Object.fromEntries(glb[kind].animations.map(c => [c.name.toLowerCase(), this.mixer.clipAction(c)])); this.model.traverse(o => { if (o.isMesh) o.castShadow = true; }); this.mat = { userData: { light: { value: new THREE.Vector3() }, flash: { value: 0 } }, dispose() {} }; this.parts = {}; return; }
+    if (glb[kind]) { this.model = glb[kind].clone(); this.root.add(this.model); this.mixer = new THREE.AnimationMixer(this.model); this.clips = Object.fromEntries(glb[kind].animations.map(c => [c.name.toLowerCase(), this.mixer.clipAction(c)])); this.mats = []; this.model.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false; o.material = relit('uni', o.material, o.geometry); this.mats.push(o.material); }); const M = this.mats; this.mat = { userData: { light: { value: new THREE.Vector3(1, 0, 1) }, flash: { value: 0 } }, dispose: () => M.forEach(m => m.dispose()) }; for (const m of M) m.userData.light.value = this.mat.userData.light.value; for (const n of ['attack', 'hit', 'wind_down', 'click', 'sit']) if (this.clips[n]) { this.clips[n].setLoop(THREE.LoopOnce); this.clips[n].clampWhenFinished = true; } this.parts = {}; return; }
     this.mat = lit('uni', { vertexColors: true }); this.parts = {};
     for (const [n, p] of Object.entries(CHARACTERS[kind].parts)) { p.geo ??= p.g.geo(); const m = new THREE.Mesh(p.geo, this.mat); m.position.set(p.x, p.y, p.z); m.castShadow = true; this.root.add(m); this.parts[n] = m; }
   }
-  pose(dt, world, { x, y, z, yaw, speed = 0, attack = 0, flash = 0, pitch = 0, dead = 0, air = false, gears = 0, kneel = false }) {
+  pose(dt, world, { x, y, z, yaw, speed = 0, attack = 0, flash = 0, pitch = 0, dead = 0, air = false, gears = 0, kneel = false, act = null }) {
     this.root.position.set(x, y, z); this.root.rotation.set(0, yaw, 0); lightVec(world, x, y + this.h * 0.5, z, this.mat.userData.light.value); this.mat.userData.flash.value = flash;
-    if (dead) { this.root.rotation.x = -Math.min(1, dead * 2.5) * 1.5; this.root.position.y += 0.1; }
-    if (this.mixer) { const want = attack > 0 ? 'attack' : speed > 0.3 ? 'walk' : 'idle', c = this.clips[want] || Object.values(this.clips)[0]; if (c && c !== this.cur) { this.cur?.fadeOut(0.15); c.reset().fadeIn(0.15).play(); this.cur = c; } this.mixer.update(dt); return; }
+    if (this.mats) for (const m of this.mats) m.userData.flash.value = flash;
+    if (dead && !this.clips?.wind_down) { this.root.rotation.x = -Math.min(1, dead * 2.5) * 1.5; this.root.position.y += 0.1; }
+    if (this.mixer) { const has = n => this.clips[n] && n, want = (dead || kneel) && has('wind_down') || (attack > 0 && has('attack')) || (flash > 0.3 && has('hit')) || (speed > 0.3 && has('walk')) || (typeof act === 'string' && has(act)) || 'idle', c = this.clips[want] || Object.values(this.clips)[0]; if (c && c !== this.cur) { this.cur?.fadeOut(0.15); c.reset().fadeIn(0.15).play(); this.cur = c; } this.mixer.update(dt); return; }
     const p = this.parts, T = performance.now() / 1000; this.walk += dt * speed * (this.kind === 'boss' ? 0.9 : 2.6); const amp = Math.min(1, speed / 3) * 0.75, s = Math.sin(this.walk) * amp, idle = Math.sin(T * 2 + this.h) * 0.03;
     if (this.kind === 'rustbug') { const w = Math.sin(this.walk * 3) * 0.3 * amp; p.legL.rotation.z = w; p.legR.rotation.z = w; p.body.position.y = 0.28 + Math.abs(w) * 0.1; p.head.rotation.x = attack > 0 ? -Math.sin(attack * 3.14) * 0.8 : idle; return; }
     if (p.legL) { p.legL.rotation.x = air ? 0.5 : s; p.legR.rotation.x = air ? -0.3 : -s; }

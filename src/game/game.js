@@ -21,7 +21,7 @@ export const clearSave = () => { try { localStorage.removeItem(KEY); } catch { /
 export const placePos = at => at === 'field' ? { x: 89, z: 110, name: '밀밭' } : NPCS[at] || PLACES[at] || PLACES.veins.find(v => v.b === at);
 
 export class Game {
-  constructor({ scene, sky, particles }) { Object.assign(this, { scene, sky, particles, listeners: {}, drops: [], dropId: 0, time: 0, clock: 0.36, shake: 0, flags: {}, qi: 0, prog: [], growing: [], rot: 0, mining: null, cool: 0, swing: 0, barkT: {}, done: false, stats: { made: 0, sold: 0 }, order: null }); }
+  constructor({ scene, sky, particles }) { Object.assign(this, { scene, sky, particles, listeners: {}, drops: [], dropId: 0, time: 0, clock: 0.36, shake: 0, stop: 0, slow: 0, combo: 0, comboT: 0, flags: {}, qi: 0, prog: [], growing: [], rot: 0, mining: null, cool: 0, swing: 0, barkT: {}, done: false, stats: { made: 0, sold: 0 }, order: null }); }
   on(e, f) { (this.listeners[e] ||= []).push(f); }
   emit(e, d) { this.track(e, d); for (const f of this.listeners[e] || []) f(d); }
   toast(t, c) { this.emit('toast', { t, c }); }
@@ -29,7 +29,7 @@ export class Game {
   get quest() { return QUESTS[this.qi]; }
 
   start(save, progress) {
-    const seed = save?.seed ?? ((Math.random() * 1e9) | 0); this.world = generate(new World(seed), progress); this.inv = new Inventory(); this.player = new Player(this); this.mobs = new Mobs(this);
+    const seed = save?.seed ?? ((Math.random() * 1e9) | 0); this.world = new World(seed); this.world.gen = save ? save.gen || 1 : 2; generate(this.world, progress); this.inv = new Inventory(); this.player = new Player(this); this.mobs = new Mobs(this);
     const w = this.world, p = this.player;
     this.factory = new Factory({ world: w, emit: (e, d) => this.emit(e, d), spill: (k, n, x, y, z) => this.drop(k, n, x, y, z, 0), shoot: e => this.turret(e) });
     if (save) {
@@ -45,7 +45,7 @@ export class Game {
   }
   save() {
     const p = this.player, w = this.world; if (!w || p.dead) return false;
-    const data = { v: 1, seed: w.seed, edits: [...w.edits], machines: [...w.entities.values()].map(({ mat, light, ...e }) => packMachine(e)), slots: this.inv.slots, equip: this.inv.equip, sel: this.inv.sel, clock: this.clock, qi: this.qi, prog: this.prog, flags: this.flags, growing: this.growing, done: this.done, stats: this.stats, order: this.order,
+    const data = { v: 1, gen: w.gen, seed: w.seed, edits: [...w.edits], machines: [...w.entities.values()].map(({ mat, light, ...e }) => packMachine(e)), slots: this.inv.slots, equip: this.inv.equip, sel: this.inv.sel, clock: this.clock, qi: this.qi, prog: this.prog, flags: this.flags, growing: this.growing, done: this.done, stats: this.stats, order: this.order,
       player: { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, level: p.level, xp: p.xp, points: p.points, stats: p.stats, hp: p.hp, st: p.st, coin: p.coin, ammo: p.ammo } };
     try { localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch { if (!this.warned) { this.warned = 1; this.toast('이 화면에서는 진행이 저장되지 않습니다', 'bad'); } return false; }
   }
@@ -86,12 +86,13 @@ export class Game {
     this.mine(hit, dt, it);
   }
   strike(it, reach) {
-    this.cool = it?.sword ? 0.42 : 0.5; this.swing = 1; sfx('swing'); const p = this.player, { v } = this.look(); let n = 0;
+    this.combo = this.time - this.comboT < 1.1 ? (this.combo + 1) % 3 : 0; this.comboT = this.time; const heavy = this.combo === 2; // 세 번째 공격은 크고 세다
+    this.cool = heavy ? 0.62 : it?.sword ? 0.42 : 0.5; this.swing = 1; sfx('swing'); const p = this.player, edge = p.edge > 0, { v } = this.look(); let n = 0; if (heavy) reach += 0.4;
     for (const m of this.mobs.list) {
-      if (m.dead) continue; const dx = m.x - p.x, dz = m.z - p.z, dy = m.y + m.h / 2 - p.y - 1.2, d = Math.hypot(dx, dz); if (d - m.r > reach || Math.abs(dy) > 2 + m.h / 2) continue; const dot = (dx * v.x + dz * v.z) / ((d || 1) * (Math.hypot(v.x, v.z) || 1)); if (dot < (it?.sword ? 0.45 : 0.75) && d > 0.8) continue; if (!it?.sword && n) break; n++;
-      const crit = Math.random() < 0.1 + p.stats.ear * 0.015, lv = this.inv.held?.lv || 0; this.mobs.damage(m, (it?.dmg || 3) * (1 + lv * 0.14) * p.dmgMul * (crit ? 1.8 : 1) * (0.9 + Math.random() * 0.2), dx / (d || 1), dz / (d || 1), crit);
+      if (m.dead) continue; const dx = m.x - p.x, dz = m.z - p.z, dy = m.y + m.h / 2 - p.y - 1.2, d = Math.hypot(dx, dz); if (d - m.r > reach || Math.abs(dy) > 2 + m.h / 2) continue; const dot = (dx * v.x + dz * v.z) / ((d || 1) * (Math.hypot(v.x, v.z) || 1)); if (dot < (it?.sword ? heavy ? 0.1 : 0.45 : 0.75) && d > 0.8) continue; if (!it?.sword && n) break; n++;
+      const crit = edge || Math.random() < 0.1 + p.stats.ear * 0.015, lv = this.inv.held?.lv || 0; this.mobs.damage(m, (it?.dmg || 3) * (1 + lv * 0.14) * p.dmgMul * (crit ? 1.8 : 1) * (heavy ? 1.45 : 1) * (edge ? 1.3 : 1) * (0.9 + Math.random() * 0.2), dx / (d || 1) * (heavy ? 1.7 : 1), dz / (d || 1) * (heavy ? 1.7 : 1), crit);
     }
-    if (n) this.bark('전투시작', 90);
+    if (n) { p.edge = 0; this.stop = heavy || edge ? 0.09 : 0.045; if (heavy) this.shake = Math.max(this.shake, 0.22); this.bark('전투시작', 90); if (!this.flags.rollTip) { this.flags.rollTip = 1; this.toast(this.input?.touch ? '구르기 단추로 공격을 피한다' : '걷는 키를 빠르게 두 번 누르면 굴러서 피한다'); } }
   }
   fire(it) {
     const p = this.player; if (p.ammo <= 0) { if (!this.inv.remove('sunstone', 1)) { this.cool = 0.5; sfx('bad'); this.toast('볕돌이 있어야 쏠 수 있습니다'); return; } p.ammo = 6; this.emit('inv', {}); }
@@ -208,7 +209,7 @@ export class Game {
       if (!this.quest) { this.done = true; this.emit('quest', {}); this.emit('ending', {}); this.save(); return; } this.emit('quest', {}); this.begin();
     }; if (q.end) this.scene_(q.end, next); else this.say(q.done, next);
   }
-  begin() { const q = this.quest; if (!q) return; this.busyTalk = true; for (const k in q.give || {}) this.give(k, q.give[k]); const go = () => { this.busyTalk = false; if (q.dusk && this.sky.night < 0.6) { this.clock = 0.755; this.toast('해가 진다. 강 건너에 붉은 불빛이 보인다', 'bad'); } this.save(); }; if (q.scene) { this.scene_(q.scene, () => this.say(q.say, go)); } else this.say(q.say, go); }
+  begin() { const q = this.quest; if (!q) return; this.busyTalk = true; for (const k in q.give || {}) this.give(k, q.give[k]); const go = () => { this.busyTalk = false; if (q.dusk && (this.sky.night < 0.6 || this.clock < 0.3)) { this.clock = 0.755; this.toast('해가 진다. 강 건너에 붉은 불빛이 보인다', 'bad'); } this.save(); }; if (q.scene) { this.scene_(q.scene, () => this.say(q.say, go)); } else this.say(q.say, go); }
 
   respawn() { const p = this.player, s = PLACES.spawn, lost = Math.floor(p.coin * 0.1); p.coin -= lost; Object.assign(p, { x: s.x + 0.5, z: s.z + 0.5, y: this.world.top(s.x, s.z) + 1.01, vx: 0, vy: 0, vz: 0, hp: p.maxHp, st: p.maxSt, dead: 0, inv: 3 }); this.toast(lost ? `물레골에서 눈을 떴다. 동전 ${lost}닢을 잃었다` : '물레골에서 눈을 떴다'); this.emit('inv', {}); }
   rest() { if (this.mobs.nearest(this.player.x, this.player.y, this.player.z, 18)) { this.toast('가까이에 적이 있어 쉴 수 없습니다'); return false; } this.clock = this.clock > 0.3 && this.clock < 0.72 ? 0.76 : 0.3; this.player.hp = this.player.maxHp; if (this.clock === 0.3) this.bark('아침', 0); return true; }

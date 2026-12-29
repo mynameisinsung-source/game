@@ -1,6 +1,6 @@
 # 3D 모델
 
-`docs/story/`의 외형 설명을 보고 만든 GLB 모델 139개입니다. 모두 Blender(bpy) 스크립트로 만들었고, 원본 스크립트는 `tools/modeling/`에 있습니다.
+`docs/story/`의 외형 설명을 보고 만든 GLB 모델 151개입니다. 모두 Blender(bpy) 스크립트로 만들었고, 원본 스크립트는 `tools/modeling/`에 있습니다.
 
 > 사람 캐릭터(이음, 배막동, 구월, 콩이, 나래, 표은결, 서린, 도담, 해온, 한솔, 두리, 배달꾼)는 **임시 모델**입니다. Higgsfield로 만든 모델이 준비되면 같은 파일 이름과 동작 이름으로 바꿔 넣으면 됩니다.
 
@@ -98,6 +98,27 @@
 | `npc_waker.glb` | 0.87 × 1.75 × 0.45 | 39,108 | 깨어난 울림이: hit, idle, sit, talk, walk, wind_down |
 
 분쇄기 톱니 굴림대의 중심은 z ±0.205, 화덕 축은 y 0.14, 감개 원통은 y 0.55입니다. 기둥과 감개는 바닥이 칸의 아래면이고 위로 칸을 넘어갑니다.
+
+## 게임용: 4막 한낮
+
+![4막](../../docs/models/act4.jpg)
+
+| 파일 | 크기 | 삼각형 | 동작·움직이는 조각 |
+|---|---|---|---|
+| `cart.glb` | 1.01 × 0.69 × 0.83 | 12,220 | 수레: 바퀴 밑이 칸 바닥에서 0.12 위 |
+| `depot.glb` | 1.04 × 1.00 × 1.00 | 16,076 | 수레 승강장: spin_shaft, part1_arm |
+| `signal.glb` | 0.62 × 1.62 × 0.62 | 10,964 | 신호 장치: part1_red, part2_green (끄면 뒤의 어두운 등이 보임) |
+| `streetlamp.glb` | 0.45 × 2.76 × 0.47 | 4,456 | 거리 등불: part1_flame |
+| `sunlamp.glb` | 0.72 × 0.94 × 0.62 | 5,308 | 병동 햇볕 등: part1_glow |
+| `brake.glb` | 1.01 × 1.00 × 0.96 | 12,932 | 감개 제동 바퀴: part1_wheel (X축 회전) |
+| `chained.glb` | 1.13 × 1.40 × 0.93 | 1,174 | 사슬에 묶인 헛돌이: 정적 모델, 앞이 +X |
+| `npc_lampman.glb` | 0.51 × 2.19 × 0.66 | 36,750 | 등불이 할아범: hit, idle, sit, talk, walk, wind_down |
+| `npc_jeongi.glb` | 0.53 × 1.62 × 0.44 | 32,128 | 유모 정이: hit, idle, sit, talk, walk, wind_down, work |
+| `npc_guard.glb` | 0.52 × 1.76 × 1.12 | 32,264 | 초침대원: attack, hit, idle, run, sit, talk, walk, wind_down |
+| `npc_worker.glb` | 0.58 × 1.78 × 0.46 | 31,712 | 정시국 일꾼: attack, hit, idle, jump, run, sit, talk, walk, wind_down, work |
+| `npc_citizen.glb` | 0.49 × 1.70 × 0.41 | 33,666 | 한낮 시민: hit, idle, run, sit, talk, walk, wind_down |
+
+승강장 팔은 칸 가운데 y 0.20에서 Y축으로 돌고 집게는 +X로 약 0.5입니다. 수레 의자 윗면은 y 0.19, 바닥은 y -0.12입니다. 신호 장치와 등불은 바닥이 칸의 아래면이고 위로 칸을 넘어갑니다. 유모 정이는 치마 앞자락 뼈(lap)가 하나 더 있습니다.
 
 ## 캐릭터
 

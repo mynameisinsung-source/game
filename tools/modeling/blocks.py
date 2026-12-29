@@ -202,6 +202,71 @@ def winder():
         [b.box((.12,.13,1.24),(x,d*.23,.17),'oak',(d*18,0,0),bev=.02) for d in(-1,1)]; b.box((.12,.56,.11),(x,0,-.08),'oak',bev=.018); b.ring(.19,.09,.13,(x,0,.55),'brass','x',30); b.box((.13,.32,.12),(x,0,.72),'iron',bev=.02); b.box((.10,.12,.60),(x,0,1.04),'oak',bev=.018); b.box((.13,.86,.10),(x,0,-.33),'iron',bev=.015)
     b.box((.985,.16,.14),(0,0,1.40),'oak',bev=.025); [b.box((.10,.19,.17),(x,0,1.402),'brass',bev=.02) for x in(-.45,.45)]; b.cyl(.13,.07,(0,-.02,1.23),'brass','x',26); b.box((.10,.05,.20),(0,.0,1.27),'iron',bev=.01); [b.box((.86,.06,.08),(0,d*.40,-.32),'oak',bev=.012) for d in(-1,1)]; b.box((.05,.22,.06),(.33,-.40,.24),'steel',(38,0,0),bev=.012)
     w=P('spin_drum',(0,0,.55)); w.cyl(.055,.99,m='steel',axis='x',seg=18); w.cyl(.23,.56,m='pine',axis='x',seg=28); [w.ring(.42,.05,.045,(x,0,0),'iron','x',44) for x in(-.30,.30)]; [w.rivets(.36,12,.018,(x,0,0),'steel','x') for x in(-.326,.326)]; [w.torus(.262,.027,(-.248+.055*i,0,0),'canvas','x',30,8) for i in range(10)]; [w.torus(.312,.027,(-.19+.055*i,0,0),'canvas','x',30,8) for i in range(6)]; w.gear(.40,28,.05,(.365,0,0),axis='x',m='brass',spokes=5)
-A=dict(crusher=crusher,gripper=gripper,sunfire=sunfire,bigclaw=bigclaw,winder=winder,fan=fan,flywheel=flywheel,spinlamp=spinlamp,mast=mast,winch=winch,recorder=recorder,lockbox=lockbox,signpost=signpost,shaft=shaft_,cog=cog,big_cog=big_cog,gearbox=gearbox,crank=crank,waterwheel=waterwheel,windmill=windmill,steam_engine=steam_engine,belt=belt,chest=chest,funnel=funnel,splitter=splitter,sorter=sorter,lift=lift,trade_box=trade_box,furnace=furnace,millstone=millstone,press=press,drill=drill,assembler=assembler,turret=turret)
+# ---- act 4: the city where it is always night
+def cart():
+    b=P('body'); [b.box((.90,.07,.09),(0,s*.27,-.205),'iron',bev=.012) for s in(-1,1)]; b.box((.92,.74,.05),(0,0,-.145),'driftwood',bev=.012)
+    for x in(-.27,.27):
+        b.cyl(.022,.70,(x,0,-.27),'steel','y',12)
+        for s in(-1,1): b.lathe([(.03,-.02),(.100,-.02),(.110,-.012),(.110,.012),(.135,.016),(.135,.03),(.03,.03)][::1],(x,s*.315,-.27),'iron','y',26,rot=(0,0,180 if s>0 else 0)); b.ring(.05,.02,.06,(x,s*.325,-.27),'brass','y',18); b.box((.13,.05,.10),(x,s*.27,-.235),'brass',bev=.014)
+    # tub: planks in an iron frame, sides lower in the middle to climb in
+    for s in(-1,1):
+        for i in range(3): b.box((.86 if i<2 else .30,.035,.118),(0 if i<2 else -.28,s*.365,-.06+.122*i),'pine',bev=.010); 
+        b.box((.20,.035,.118),(.33,s*.365,.184),'pine',bev=.010); [b.box((.045,.05,.42),(x,s*.375,.055),'iron',bev=.008) for x in(-.41,-.13,.23,.41)]; [b.sphere(.012,(x,s*.401,z),'brass',8) for x in(-.41,-.13,.23,.41) for z in(-.09,.03,.15)]
+        b.tube([(-.42,s*.37,.262),(-.15,s*.37,.262),(-.10,s*.37,.20),(-.07,s*.37,.142),(.05,s*.37,.137),(.17,s*.37,.142),(.20,s*.37,.20),(.25,s*.37,.262),(.42,s*.37,.262)],.017,'brass',10,3)
+    for s in(-1,1): [b.box((.035,.72,.118),(s*.425,0,-.06+.122*i),'pine',bev=.010) for i in range(3)]; b.tube([(s*.425,-.37,.262),(s*.425,.37,.262)],.017,'brass',10,1); b.box((.05,.10,.06),(s*.46,0,-.205),'iron',bev=.01); b.torus(.035,.010,(s*.462,0,-.205),'steel',seg=16,ms=8)
+    b.box((.20,.66,.045),(-.30,0,.13),'oak',bev=.012); b.box((.17,.60,.045),(-.31,0,.17),'redsail',bev=.02); [b.box((.16,.04,.24),(-.30,y,-.0),'oak',bev=.008) for y in(-.28,.28)]
+    b.push((.44,0,.075)); b.cyl(.075,.05,(.01,0,0),'brass','x',26); b.torus(.062,.010,(.035,0,0),'copper','x',24,8); b.sphere(.05,(.032,0,0),'amberglow2',18,squash=.4,axis='x'); b.stack.pop(); b.box((.012,.18,.07),(-.449,0,.10),'paper',bev=.003); [b.box((.004,.010+.008*(i%2),.034),(-.456,-.054+.027*i,.10),'navy',bev=0) for i in range(5)]
+def depot():
+    b=P('body'); b.box((1.0,1.0,.12),(0,0,-.44),'stone',bev=.025); [b.box((.11,.11,.52),(x,y,-.13),'oak',bev=.018) for x in(-.41,.41) for y in(-.41,.41)]; [b.box((.72,.03,.36),(0,s*.42,-.18),'navy',bev=.008) for s in(-1,1)]; [b.box((.74,.045,.05),(0,s*.425,z),'brass',bev=.010) for s in(-1,1) for z in(-.345,.0)]
+    [b.rivets(.012,1,.014,(x,s*.44,-.17),'brass','y') for x in(-.30,0,.30) for s in(-1,1)]; [b.box((.06,.72,.16),(s*.41,0,-.30),'iron',bev=.012) for s in(-1,1)]; [b.box((.05,.10,.30),(s*.43,y,-.10),'iron',bev=.01) for s in(-1,1) for y in(-.25,.25)]; [b.ring(.13,.065,.09,(s*.44,0,-.0),'brass','x',26) for s in(-1,1)]; [b.box((.055,.44,.05),(s*.43,0,.0),'iron',bev=.01) for s in(-1,1)]
+    [b.box((.96,.152,.05),(0,-.40+.16*i,.155),'pine',bev=.010) for i in range(6)]; [b.box((.985,.04,.07),(0,s*.475,.155),'brass',bev=.010) for s in(-1,1)]; b.cyl(.26,.03,(0,0,.19),'iron',seg=32)
+    # little clock-dial that says when the cart comes
+    b.box((.05,.05,.30),(-.41,.40,.32),'iron',bev=.01); b.cyl(.085,.04,(-.41,.40,.42),'brass','x',26); b.cyl(.070,.044,(-.41,.40,.42),'paper','x',26); [b.box((.004,.008,.05),(-.386,.40+.018*k,.435),'dark',(k*38,0,0),bev=0) for k in(-1,1)]
+    w=P('spin_shaft'); w.cyl(.050,1.0,m='steel',axis='x',seg=16); w.gear(.20,14,.05,(-.06,0,0),axis='x',spokes=5); [w.ring(.075,.045,.04,(s*.36,0,0),'copper','x',18) for s in(-1,1)]
+    a=P('part1_arm',(0,0,.20)); a.gear(.20,16,.035,(0,0,.02),spokes=0); a.cyl(.085,.14,(0,0,.09),'oak',seg=20); a.ring(.095,.07,.03,(0,0,.14),'brass',seg=22)
+    a.box((.60,.07,.05),(.24,0,.185),'oak',bev=.012); a.box((.16,.13,.10),(-.13,0,.185),'iron',bev=.02); [a.box((.03,.085,.065),(x,0,.185),'brass',bev=.008) for x in(.05,.50)]; a.tube([(-.02,0,.21),(.10,0,.285),(.30,0,.275),(.50,0,.21)],.011,'copper',8,5)
+    a.cyl(.022,.12,(.505,0,.12),'steel',seg=12); a.box((.05,.32,.035),(.505,0,.065),'iron',bev=.01); [a.tube([(.505,s*.145,.06),(.505,s*.165,-.01),(.505,s*.15,-.085),(.505,s*.10,-.11)],.014,'steel',8,4) for s in(-1,1)]
+def signal():
+    b=P('post'); b.box((.62,.62,.12),(0,0,-.44),'stone',bev=.03); b.box((.42,.42,.10),(0,0,-.34),'iron',bev=.02); [b.bolt((x,y,-.285),.022,'steel','z') for x in(-.16,.16) for y in(-.16,.16)]; b.cyl(.055,.90,(0,0,.10),'navy',seg=20); [b.ring(.075,.05,.04,(0,0,z),'brass',seg=24) for z in(-.27,-.02,.30)]
+    b.box((.17,.24,.24),(.0,0,.13),'navy',bev=.025); b.cyl(.085,.03,(.092,0,.13),'brass','x',26); b.cyl(.070,.034,(.093,0,.13),'paper','x',26); [b.box((.004,.007,.018),(.1115,.056*math.cos(a),.13+.056*math.sin(a)),'dark',(math.degrees(a)+90,0,0),bev=0) for a in[pi/6*i for i in range(12)]]; b.box((.004,.009,.055),(.112,0,.152),'red',bev=0)
+    b.box((.22,.30,.60),(0,0,.66),'navy',bev=.03); [b.box((.235,.315,.04),(0,0,z),'brass',bev=.010) for z in(.375,.66,.945)]; b.lathe([(.17,0),(.18,.015),(.11,.075),(.03,.11),(.02,.15),(0,.155)],(0,0,.96),'copper',seg=28); 
+    for z in(.80,.52):
+        for s in(-1,1): b.ring(.108,.088,.05,(s*.115,0,z),'brass','x',30); b.cyl(.09,.02,(s*.112,0,z),'dark','x',26); b.push((s*.12,0,z),(0,0,0 if s>0 else 180)); b.cloth(lambda u,v:((.125*v),.106*math.cos(rad(-8+196*u)),.106*math.sin(rad(-8+196*u))),16,3,'navy',.010); b.stack.pop()
+    b.tube([(-.02,.10,-.30),(-.02,.105,-.02),(-.02,.16,.18),(-.02,.165,.36)],.013,'copper',8,5); b.box((.03,.03,.22),(.0,-.17,.20),'steel',(24,0,0),bev=.006); b.sphere(.027,(.0,-.212,.30),'redsail',14)
+    for n,z,m in(('part1_red',.80,'red'),('part2_green',.52,'signalgreen')): q=P(n,(0,0,z)); [q.sphere(.085,(s*.118,0,0),m,22,squash=.38*s,axis='x',lo=0) for s in(-1,1)]
+def streetlamp():
+    b=P('post'); b.lathe([(0,0),(.21,0),(.21,.05),(.17,.08),(.15,.16),(.17,.19),(.15,.23),(.085,.34),(.075,.42),(0,.42)],(0,0,-.5),'iron',seg=8,smooth=False); b.cyl(.052,1.40,(0,0,.60),'navy',seg=18,r2=.036); [b.ring(.070,.03,.035,(0,0,z),'brass',seg=22) for z in(-.07,.42,1.05,1.28)]; b.box((.03,.42,.03),(0,0,1.12),'iron',bev=.008); [b.sphere(.026,(0,s*.21,1.12),'brass',12) for s in(-1,1)]
+    [b.tube([(0,s*.04,1.00),(0,s*.15,1.03),(0,s*.17,1.15),(0,s*.10,1.18),(0,s*.09,1.12)],.011,'iron',8,5) for s in(-1,1)]
+    b.push((0,0,1.36)); b.lathe([(0,-.05),(.05,-.05),(.075,0),(.125,.03),(.135,.05),(0,.05)],m='brass',seg=6,smooth=False); 
+    for i in range(6): c,s=math.cos(pi/3*i),math.sin(pi/3*i); b.tube([(.120*c,.120*s,.04),(.175*c,.175*s,.44)],.011,'brass',6,1)
+    b.lathe([(.112,.05),(.166,.44)],m='glass',seg=6,smooth=False); b.lathe([(.0,.52),(.15,.50),(.215,.42),(.225,.435),(.13,.56),(.10,.60),(.105,.66),(.06,.72),(0,.73)],m='copper',seg=6,smooth=False); b.sphere(.030,(0,0,.77),'brass',14); b.tube([(0,0,.79),(0,0,.86),(0,0,.90)],.010,'brass',6,1,r2=.003); b.cyl(.045,.05,(0,0,.075),'iron',seg=16); b.cyl(.012,.06,(0,0,.12),'canvas',seg=8); b.stack.pop(); b.torus(.036,.008,(.06,0,1.20),'steel','y',16,6)
+    f=P('part1_flame',(0,0,1.50)); f.lathe([(0,-.015),(.035,.005),(.058,.05),(.050,.10),(.028,.16),(.010,.215),(0,.235)],m='amber',seg=16); f.lathe([(0,-.02),(.02,.0),(.032,.04),(.02,.10),(0,.14)],(0,0,0),'white',seg=10)
+def sunlamp():
+    b=P('base'); b.lathe([(0,0),(.30,0),(.31,.02),(.29,.05),(.12,.075),(.07,.13),(0,.13)],(0,0,-.5),'brass',seg=36); [b.sphere(.035,(.25*math.cos(a),.25*math.sin(a),-.475),'dark',12) for a in(.8,2.35,3.9,5.5)]; b.cyl(.028,.50,(-.10,0,-.14),'steel',seg=16); b.tube([(0,0,-.39),(-.04,0,-.38),(-.10,0,-.36),(-.10,0,-.30)],.030,'brass',12,4); b.ring(.05,.025,.05,(-.10,0,-.02),'brass',seg=20); b.cyl(.018,.09,(-.10,.06,-.02),'copper','y',12); b.sphere(.026,(-.10,.115,-.02),'oak',12)
+    b.tube([(-.10,0,.10),(-.11,0,.24),(-.06,0,.37),(.06,0,.41),(.13,0,.36)],.022,'copper',12,8); b.push((.15,0,.24),(0,-22,0)); b.lathe([(.225,-.10),(.232,-.095),(.225,-.03),(.17,.06),(.085,.115),(.06,.16),(0,.165)],m='whitecloth',seg=36,col='eee6d2'); b.torus(.228,.012,(0,0,-.098),'brass',seg=40,ms=8); b.ring(.07,.03,.03,(0,0,.13),'brass',seg=20); [b.box((.012,.012,.13),(.20*math.cos(a),.20*math.sin(a),.02),'brass',(0,-40,math.degrees(a)),bev=.003) for a in(0,1.571,3.142,4.712)]; b.stack.pop()
+    b.tube([(-.10,.03,-.32),(-.14,.10,-.20),(-.12,.05,.05),(-.12,.02,.22)],.009,'leather',6,5); b.box((.13,.004,.075),(-.10,-.034,-.16),'paper',(0,8,0),bev=.001)
+    g=P('part1_glow',(.15,0,.24)); g.push(rot=(0,-22,0)); g.lathe([(0,.075),(.075,.07),(.155,.03),(.208,-.04),(.214,-.092),(.205,-.094),(.15,-.072),(0,-.062)][::-1],m='sunstone',seg=32); g.stack.pop()
+def brake():
+    b=P('frame'); b.box((1.0,.96,.12),(0,0,-.44),'stone',bev=.03); [b.box((.14,.12,.86),(-.06,s*.40,-.02),'navy',bev=.02) for s in(-1,1)]; b.box((.16,.92,.13),(-.06,0,.40),'navy',bev=.025); [b.box((.18,.15,.17),(-.06,s*.40,.40),'brass',bev=.02) for s in(-1,1)]; [b.box((.60,.09,.10),(-.02,s*.40,-.33),'iron',bev=.015) for s in(-1,1)]; b.box((.12,.70,.13),(-.06,0,.0),'iron',bev=.02); b.ring(.12,.06,.18,(-.05,0,0),'brass','x',28)
+    # drum with a brake band and its shoes
+    b.cyl(.29,.13,(-.27,0,0),'iron','x',40); b.torus(.262,.012,(-.335,0,0),'brass','x',36,8); b.lathe([(.29,-.05),(.315,-.05),(.315,.05),(.29,.05)],(-.27,0,0),'leather','x',36,rot=(30,0,0),arc=300); [b.box((.13,.06,.12),(-.27,s*.33,.0),'oak',bev=.015) for s in(-1,1)]; b.tube([(-.27,.36,.0),(-.27,.40,.18),(-.20,.36,.34)],.018,'steel',10,5); b.tube([(-.27,-.36,.0),(-.27,-.40,.18),(-.20,-.36,.34)],.018,'steel',10,5); [b.spring(.034,.008,.32,9,(-.27,s*.33,-.22),'steel') for s in(-1,1)]
+    b.cyl(.10,.03,(.02,.27,.40),'brass','x',26); b.cyl(.083,.034,(.022,.27,.40),'paper','x',26); b.box((.006,.010,.07),(.041,.262,.415),'red',(28,0,0),bev=0)
+    w=P('part1_wheel'); w.cyl(.045,.62,(.13,0,0),'steel','x',16); w.torus(.36,.030,(.36,0,0),'redsail','x',48,12); w.torus(.335,.012,(.36,0,0),'brass','x',48,8); w.ring(.085,.04,.09,(.36,0,0),'brass','x',24); w.sphere(.045,(.415,0,0),'copper',16)
+    for i in range(5): w.push((.36,0,0),(72*i,0,0)); w.box((.045,.055,.29),(0,0,.20),'iron',bev=.012); w.box((.06,.075,.03),(0,0,.325),'brass',bev=.008); w.stack.pop()
+    w.cyl(.018,.12,(.415,.0,.36),'steel','x',12); w.lathe([(0,-.05),(.026,-.05),(.034,.0),(.028,.05),(0,.055)],(.455,0,.36),'oak','x',14)
+def chained():
+    """one of three hundred: a single static mesh, light enough to instance"""
+    LOD[0]=.5; b=P('chained'); X=dict(bev=0); q=lambda s,a,m,r=(0,0,0),**k:b.box(s,a,m,r,bev=0,**k)
+    for s in(-1,1): # legs: one forward, one pushing off
+        f=s>0; q((.11,.10,.36),(.02+(.07 if f else -.08),s*.095,-.02),'oak',(0,-22 if f else 24,0)); q((.10,.09,.34),((.09 if f else -.23),s*.095,-.31),'driftwood',(0,10 if f else 30,0)); q((.22,.12,.07),((.14 if f else -.28),s*.095,-.465),'iron')
+        q((.34,.075,.075),(.27,s*.225,.50),'oak',(0,28,0)); q((.24,.065,.065),(.515,s*.225,.39),'driftwood',(0,10,0)); b.cyl(.075,.09,(.12,s*.215,.565),'brass','y',8,bev=0); q((.09,.085,.09),(.66,s*.225,.37),'iron'); q((.10,.10,.05),(.10 if f else -.19,s*.095,-.36),'steel')
+    b.lathe([(.12,0),(.185,.10),(.20,.26),(.16,.42),(0,.44)],(-.0,0,.16),'oak',seg=20,rot=(0,17,0)); b.lathe([(.196,-.02),(.212,0),(.196,.02)],(.055,0,.33),'brass',seg=20,rot=(0,17,0)); b.lathe([(.13,-.02),(.15,0),(.13,.02)],(.005,0,.18),'iron',seg=20,rot=(0,17,0)); q((.05,.15,.15),(.245,0,.40),'brass',(0,17,0)); q((.052,.10,.10),(.250,0,.40),'red',(0,17,0))
+    q((.10,.10,.14),(.155,0,.62),'iron',(0,22,0)); b.push((.20,0,.70),(0,26,0)); q((.22,.23,.21),(0,0,.04),'oak'); q((.235,.245,.035),(0,0,.145),'brass'); q((.03,.20,.075),(.105,0,.065),'brass'); [q((.03,.045,.035),(.118,s*.052,.065),'dark') for s in(-1,1)]; b.stack.pop()
+    b.cyl(.030,.92,(.70,0,.375),'steel','y',12,bev=0); [b.cyl(.045,.05,(.70,s*.44,.375),'brass','y',12,bev=0) for s in(-1,1)]
+    for s in(-1,1): # chain: flat links, every other one turned, from the wrist to the waist
+        pts=[(.63-.083*i,s*(.235-.018*i),.33-.025*i-.05*math.sin(pi*i/6)) for i in range(7)]
+        for i,p in enumerate(pts): q((.095,.036 if i%2 else .014,.014 if i%2 else .036),p,'steel',(0,-17,0))
+    LOD[0]=1.
+A=dict(cart=cart,depot=depot,signal=signal,streetlamp=streetlamp,sunlamp=sunlamp,brake=brake,chained=chained,crusher=crusher,gripper=gripper,sunfire=sunfire,bigclaw=bigclaw,winder=winder,fan=fan,flywheel=flywheel,spinlamp=spinlamp,mast=mast,winch=winch,recorder=recorder,lockbox=lockbox,signpost=signpost,shaft=shaft_,cog=cog,big_cog=big_cog,gearbox=gearbox,crank=crank,waterwheel=waterwheel,windmill=windmill,steam_engine=steam_engine,belt=belt,chest=chest,funnel=funnel,splitter=splitter,sorter=sorter,lift=lift,trade_box=trade_box,furnace=furnace,millstone=millstone,press=press,drill=drill,assembler=assembler,turret=turret)
 if __name__=='__main__':
     for n in sys.argv[1:]: new(n); A[n](); machine('game',n,ao=.3,ground=False)

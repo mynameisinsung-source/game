@@ -204,7 +204,7 @@ export class Game {
 
   // ---- 사람과 이야기
   scene_(ids, then) { this.talking = true; const list = [ids].flat().filter(Boolean); this.emit('dialog', { steps: list.flatMap(i => typeof i === 'string' ? SCENES[i].steps : [i]).filter(s => holds(this, s.if)), then: () => { this.talking = false; then?.(); } }); }
-  say(lines, then) { if (lines?.length) this.emit('dialog', { steps: lines.map(([s, t]) => s ? { type: 'line', speaker: s, text: t } : { type: 'action', text: t }), then }); else then?.(); }
+  say(lines, then) { if (lines?.length) this.emit('dialog', { steps: lines.map(([s, t, art]) => s ? { type: 'line', speaker: s, text: t } : { type: 'action', text: t, art }), then }); else then?.(); }
   talk(n) { sfx('click'); if (seatTalk(this, n)) return; const q = this.quest, extra = q?.talk?.[n.id], gi = q ? q.goals.findIndex(g => g.ev === 'talk' && g.k === n.id) : -1, early = q?.seq && gi > 0 && q.goals.some((g, i) => i < gi && this.prog[i] < g.n), need = q?.needs?.[n.id]; if (n.region && extra && early) { this.emit('npc', { n, line: need?.[1] || n.idle[0] }); return; }
     if (extra && need && !this.flags['heard' + extra]) { if (!this.inv.remove(need[0], 1)) { this.emit('npc', { n, line: need[1] }); return; } this.emit('inv', {}); }
     if (extra && !this.flags['heard' + extra]) { this.flags['heard' + extra] = 1; this.scene_(extra, () => { q.after?.[n.id]?.(this); this.emit('talk', { k: n.id }); }); return; } const first = q?.goals.some((g, i) => g.ev === 'talk' && g.k === n.id && this.prog[i] < 1); if (first) { this.emit('talk', { k: n.id }); return; } this.emit('npc', { n, line: n.idle[(Math.random() * n.idle.length) | 0] }); }

@@ -74,10 +74,11 @@ export class ItemView {
     const p = cam.position;
     for (const e of world.entities.values()) {
       if (Math.abs(e.x - p.x) > range || Math.abs(e.z - p.z) > range || !e.light) continue;
-      if (e.items) { const [dx, , dz] = DIR[e.d]; for (const i of e.items) { const a = i.p - 0.5; put(i.k, e.x + 0.5 + dx * a + -dz * i.s * 0.5, e.y + 0.58, e.z + 0.5 + dz * a + dx * i.s * 0.5, 0.42, ...e.light); } }
+      if (e.type === 'lift') { for (const i of e.items) put(i.k, e.x + 0.5, e.y + i.p + 0.1, e.z + 0.5, 0.42, ...e.light); }
+      else if (e.items) { const [dx, , dz] = DIR[e.d]; for (const i of e.items) { const a = i.p - 0.5; put(i.k, e.x + 0.5 + dx * a + -dz * i.s * 0.5, e.y + 0.58, e.z + 0.5 + dz * a + dx * i.s * 0.5, 0.42, ...e.light); } }
       else if (e.type === 'press' && e.busy) { const k = Object.keys(e.inp)[0]; if (k) put(k, e.x + 0.5, e.y + 0.42, e.z + 0.5, 0.36, ...e.light); }
       else if (e.type === 'assembler' && (e.busy)) { let j = 0; for (const k in e.inp) put(k, e.x + 0.3 + j * 0.2, e.y + 0.62, e.z + 0.4 + j++ * 0.12, 0.28, ...e.light); }
-      else if ((e.type === 'funnel' || e.type === 'splitter') && e.held) put(e.held, e.x + 0.5, e.y + 1.05, e.z + 0.5, 0.3, ...e.light);
+      else if ((e.type === 'funnel' || e.type === 'splitter' || e.type === 'sorter') && e.held) put(e.held, e.x + 0.5, e.y + 1.05, e.z + 0.5, 0.3, ...e.light);
     }
     for (const d of drops) { const l = world.lightAt(d.x, d.y + 0.2, d.z); put(d.k, d.x, d.y + 0.28 + Math.sin(time * 2.5 + d.id) * 0.06, d.z, 0.42, (l >> 4) / 15, (l & 15) / 15); }
     this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = this.uv.needsUpdate = this.aL.needsUpdate = true; this.mat.uniforms.uDay.value = day;

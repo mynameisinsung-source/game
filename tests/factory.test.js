@@ -61,6 +61,14 @@ test('깔때기는 상자에서 꺼내고 분배기는 고르게 나눈다', () 
   put('funnel', 51, 50, { d: 0 }); put('splitter', 52, 50, { d: 0 }); const a = put('chest', 53, 50), l = put('chest', 52, 51), r = put('chest', 52, 49);
   run(20); for (const x of [a, l, r]) assert.equal(x.slots[0].n, 10);
 });
+test('승강 벨트는 물건을 위로 올려 앞으로 내보낸다', () => {
+  const { world, put, run, ctx } = setup(); water(world, 50, 51); put('waterwheel', 50, 51, { axis: 2, d: 4 }); const a = put('lift', 50, 50, { d: 0 }); const up = y => world.addEntity(newMachine('lift', 50, y, 50, 0)); up(31); up(32);
+  const c = world.addEntity(newMachine('chest', 51, 32, 50, 0)); for (let i = 0; i < 4; i++) { assert.ok(accept(ctx, a, 'flour', 0)); run(1); } run(6); assert.equal(c.slots[0]?.n, 4);
+});
+test('거름 상자는 고른 물건만 앞으로 보낸다', () => {
+  const { put, run } = setup(); const c = put('chest', 50, 50); c.slots[0] = { k: 'flour', n: 5 }; c.slots[1] = { k: 'cobble', n: 6 }; put('funnel', 51, 50, { d: 0 }); put('sorter', 52, 50, { d: 0, want: 'flour' });
+  const f = put('chest', 53, 50), l = put('chest', 52, 51), r = put('chest', 52, 49); run(12); assert.deepEqual(f.slots.filter(Boolean), [{ k: 'flour', n: 5 }]); assert.equal(l.slots[0].n + r.slots[0].n, 6);
+});
 test('조립기는 고른 조합만 받는다', () => {
   const { world, put, run, ctx } = setup(); water(world, 50, 50); put('waterwheel', 50, 50); const a = put('assembler', 51, 50, { d: 0 });
   assert.equal(accept(ctx, a, 'flour', 0), false); for (const k of ['copper_ingot', 'copper_ingot', 'zinc_ingot']) assert.ok(accept(ctx, a, k, 0));

@@ -78,6 +78,7 @@ export const RECIPES = [
   ['gearbox', 1, { cog: 4, planks: 2 }, '동력'], ['crank', 1, { planks: 2, stick: 2 }, '동력'], ['waterwheel', 1, { planks: 8, shaft: 1 }, '동력'],
   ['windmill', 1, { planks: 8, shaft: 2, copper_plate: 2 }, '동력'], ['steam_engine', 1, { iron_plate: 6, copper_plate: 6, precision: 1 }, '동력'],
   ['belt', 4, { planks: 2, shaft: 1 }, '물류'], ['chest', 1, { planks: 8 }, '물류'], ['funnel', 1, { copper_ingot: 1, planks: 1 }, '물류'],
+  ['sorter', 1, { copper_plate: 1, cog: 1, planks: 2 }, '물류'], ['lift', 2, { copper_plate: 1, belt: 2 }, '물류'],
   ['splitter', 1, { copper_ingot: 2, cog: 1, planks: 2 }, '물류'], ['trade_box', 1, { planks: 6, copper_plate: 2 }, '물류'],
   ['furnace', 1, { cobble: 8 }, '기계'], ['millstone', 1, { cobble: 6, cog: 1 }, '기계'], ['press', 1, { cobble: 4, cog: 2, copper_ingot: 3 }, '기계'],
   ['drill', 1, { copper_plate: 3, cog: 2, planks: 2 }, '기계'], ['assembler', 1, { iron_plate: 4, cog: 4, copper_plate: 2 }, '기계'], ['turret', 1, { iron_plate: 3, cog: 2, copper_plate: 2 }, '기계'],

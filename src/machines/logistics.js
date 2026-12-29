@@ -10,7 +10,8 @@ const TIME = { millstone: 3.2, press: 2.6, assembler: 4, drill: 4, furnace: 3.5 
 
 export function newMachine(type, x, y, z, d, axis) {
   const e = { type, x, y, z, d, axis, rpm: 0, angle: 0 };
-  if (type === 'belt') e.items = [];
+  if (type === 'belt' || type === 'lift') e.items = [];
+  if (type === 'sorter') Object.assign(e, { held: null, turn: 0, cool: 0, want: null });
   if (type === 'chest') e.slots = Array(CHEST).fill(null);
   if (SINGLE[type] || type === 'assembler' || type === 'drill') Object.assign(e, { inp: {}, out: {}, prog: 0 });
   if (type === 'furnace' || type === 'steam_engine') { e.burn = 0; e.fuel = {}; }
@@ -42,12 +43,17 @@ export function accept(ctx, e, k, dir, dry = false) {
       if (!dry) { e.items.push({ k, p, s: dir === e.d ? 0 : side(dir, e.d) }); e.items.sort((a, b) => b.p - a.p); }
       return true;
     }
+    case 'lift': { // 옆이나 아래에서 받는다
+      if (dir === (e.d ^ 1) && front(ctx.world, e, 2)?.type !== 'lift') return false;
+      const p = dir === 2 ? 0 : 0.4; if (e.items.some(i => Math.abs(i.p - p) < GAP)) return false;
+      if (!dry) { e.items.push({ k, p, s: 0 }); e.items.sort((a, b) => b.p - a.p); } return true;
+    }
     case 'chest': {
       if (dry) return e.slots.some(s => !s || (s.k === k && s.n < ITEMS[k].max));
       const ok = chestAdd(e.slots, k) === 0; if (ok) ctx.emit('stored', { k, e }); return ok;
     }
     case 'trade_box': if (ITEMS[k].bound || !ITEMS[k].price) return false; if (!dry) { e.sold++; ctx.emit('sold', { k, e }); } return true;
-    case 'splitter': if (e.held) return false; if (!dry) { e.held = k; e.cool = 0.15; } return true;
+    case 'sorter': case 'splitter': if (e.held) return false; if (!dry) { e.held = k; e.cool = 0.15; } return true;
     case 'steam_engine': if (k !== 'sunstone' || (e.fuel[k] || 0) >= STACK) return false; if (!dry) add(e.fuel, k); return true;
     case 'furnace': if (k === 'sunstone') { if ((e.fuel[k] || 0) >= STACK) return false; if (!dry) add(e.fuel, k); return true; } // fallthrough
     case 'millstone': case 'press': if (!SINGLE[e.type][k] || (e.inp[k] || 0) >= STACK) return false; if (!dry) add(e.inp, k); return true;
@@ -98,6 +104,23 @@ export class Factory {
           }
           lim = it.p;
         }
+        return;
+      }
+      case 'lift': {
+        if (!sp || !e.items.length) return;
+        const up = front(world, e, 2), top = up?.type !== 'lift', d = top ? e.d : 2, n = top ? front(world, e) : up; let lim = Infinity;
+        for (let i = 0; i < e.items.length; i++) {
+          const it = e.items[i]; it.p = Math.min(it.p + dt * 1.1 * Math.min(sp, 6), Math.max(it.p, Math.min(1, lim - GAP)));
+          if (it.p >= 1 && n && accept(ctx, n, it.k, d)) { e.items.splice(i--, 1); continue; }
+          if (it.p >= 1 && top && !n && !BLOCKS[world.get(e.x + DIR[e.d][0], e.y, e.z + DIR[e.d][2])].solid) { e.items.splice(i--, 1); ctx.spill(it.k, 1, e.x + 0.5 + DIR[e.d][0] * 0.8, e.y + 0.6, e.z + 0.5 + DIR[e.d][2] * 0.8); continue; }
+          lim = it.p;
+        }
+        return;
+      }
+      case 'sorter': {
+        e.cool -= dt; if (!e.held || e.cool > 0) return;
+        const sides = e.d < 2 ? [4, 5] : [0, 1], outs = !e.want || e.held === e.want ? [e.d] : e.turn ? sides : [...sides].reverse();
+        for (const d of outs) if (accept(ctx, front(world, e, d), e.held, d)) { e.held = null; e.turn ^= 1; return; }
         return;
       }
       case 'funnel': {

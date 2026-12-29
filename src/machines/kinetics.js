@@ -13,6 +13,7 @@ export function connects(e, d) {
     case 'gearbox': return true;
     case 'belt': return d !== 2 && d !== 3 && (d >> 1) !== (e.d >> 1);
     case 'drill': return d !== e.d;
+    case 'lift': return d !== e.d;
     case 'steam_engine': return d === e.d || d === (e.d ^ 1);
     default: return isKinetic(e.type);
   }
@@ -31,7 +32,7 @@ export function sourceRpm(world, e) {
   return 0;
 }
 // 도는 가공 기계는 맞닿은 벨트를 앞뒤로도 돌려 준다 (맷돌 앞에 벨트만 놓아도 움직이게)
-const BODY = { millstone: 1, press: 1, assembler: 1, drill: 1, gearbox: 1 };
+const BODY = { lift: 1, millstone: 1, press: 1, assembler: 1, drill: 1, gearbox: 1 };
 const feeds = (m, b, d) => BODY[m.type] && b.type === 'belt' && connects(m, d);
 // 이웃과 회전비. 콜백(이웃, 비율)
 function neighbors(world, e, cb) {

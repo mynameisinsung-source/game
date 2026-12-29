@@ -41,7 +41,7 @@ for (let left = 1, i = 0; left > 0 && i < 60; i++) { left = terrain.update(game.
 // ---- 화면 상태
 let playing = false, busy = false;
 const ui = new UI({
-  settings, touch: () => input.touch, select: i => { game.inv.sel = i; game.rot = 0; game.emit('inv', {}); }, action: a => act(a),
+  settings, input: () => input, touch: () => input.touch, select: i => { game.inv.sel = i; game.rot = 0; game.emit('inv', {}); }, action: a => act(a),
   busy: b => { busy = b; document.body.classList.toggle('busy', b); input.active = playing && !b; if (b) document.exitPointerLock?.(); else if (playing) input.lock(); },
 }); ui.attach(game); setVol();
 function setVol() { vol.sfx = settings.sfx; vol.music = settings.music; setVolume(); input.sens = settings.sens; }
@@ -73,6 +73,12 @@ function preview() {
   const e = { type: gk, x: s.x, y: s.y, z: s.z, d: s.d, axis: s.d >> 1 }; ghost.matrixAutoUpdate = false; orient(e, ghost.matrix); gMat.color.set(s.ok ? '#9ff0dc' : '#ff6a5a'); ghost.visible = true; if (MACHINES[gk].place === 'face') { arrow.visible = true; arrow.matrixAutoUpdate = false; orient(e, arrow.matrix); arrow.matrix.elements[13] += 0.65; }
 }
 
+// ---- 퀘스트가 권하는 자리: 빛나는 윤곽
+const guide = new THREE.Group(), guideMat = new THREE.MeshBasicMaterial({ color: '#ffe14a', transparent: true, opacity: 0.3, depthWrite: false }); scene.add(guide); let guideKey = '';
+function guides(t) {
+  const list = game.guides, key = list.join('|'); guideMat.opacity = 0.24 + Math.sin(t * 4) * 0.1; if (key === guideKey) return; guideKey = key; guide.clear();
+  for (const [type, x, y, z, d] of list) { const o = new THREE.Group(); o.matrixAutoUpdate = false; orient({ type, x, y, z, d, axis: d >> 1 }, o.matrix); for (const p of MACHINE_MODELS[type]) { const m = new THREE.Mesh(p.geo ??= p.g.geo(), guideMat); m.matrixAutoUpdate = false; p.a?.({ angle: 0, rpm: 0, x, y, z, burn: 0, aim: 0 }, 0, m.matrix); o.add(m); } guide.add(o); }
+}
 // ---- 시점
 const head = new THREE.Vector3(), dir = new THREE.Vector3(), right = new THREE.Vector3(), v3 = new THREE.Vector3(); let smoothY = game.player.y;
 function placeCamera(dt) {
@@ -87,7 +93,7 @@ function frame(dt) {
   if (playing) {
     if (input.active && !p.dead) { const s = 0.0022 * input.sens; p.yaw -= input.dx * s; p.pitch = Math.max(-1.55, Math.min(1.55, p.pitch - input.dy * s)); }
     if (!busy || ui.open === 'machine' || p.dead) { placeCamera(0); game.update(dt, input); } input.clear(); placeCamera(dt); hold(game.inv.held?.k);
-    preview(); body.root.visible = settings.third || p.dead > 0; if (body.root.visible) body.pose(dt, game.world, { x: p.x, y: smoothY, z: p.z, yaw: p.yaw, speed: Math.hypot(p.vx, p.vz), attack: game.swing > 0 ? 1 - game.swing : 0, pitch: p.pitch, dead: p.dead, air: !p.ground, flash: p.flash * 0.5 });
+    preview(); guides(shared.uTime.value); body.root.visible = settings.third || p.dead > 0; if (body.root.visible) body.pose(dt, game.world, { x: p.x, y: smoothY, z: p.z, yaw: p.yaw, speed: Math.hypot(p.vx, p.vz), attack: game.swing > 0 ? 1 - game.swing : 0, pitch: p.pitch, dead: p.dead, air: !p.ground, flash: p.flash * 0.5 });
   } else { demo.a += dt * 0.03; game.factory.update(dt); const cx = 112, cz = 96; camera.position.set(cx + Math.sin(demo.a) * 26, 36, cz + Math.cos(demo.a) * 26); camera.lookAt(cx - 3, 25, cz); body.root.visible = false; wire.visible = ghost.visible = arrow.visible = false; for (const n of [...game.mobs.npcs, game.mobs.pal]) n.p.pose(dt, game.world, { ...n, speed: 0 }); }
   const c = camera.position, far = settings.view * 16; terrain.update(c.x, c.z, mobile ? 5 : 7); machines.update(dt, shared.uTime.value, c.x, c.z, far); items.update(game.world, game.drops, camera, shared.uTime.value, sky.day, 40); particles.day = sky.day; particles.update(dt);
   const under = BLOCKS[game.world.get(Math.floor(c.x), Math.floor(c.y + 0.12), Math.floor(c.z))].kind === 'water'; sky.update(game.clock, c, far, under);

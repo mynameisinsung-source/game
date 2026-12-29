@@ -13,6 +13,8 @@ export const MACHINES = {
   chest: { name: '상자', place: 'face', desc: '물건을 보관한다. 벨트로 넣을 수 있다.' },
   funnel: { name: '투입구', place: 'face', desc: '뒤쪽 상자에서 물건을 꺼내 앞으로 보낸다. 동력이 필요 없다.' },
   splitter: { name: '분배기', place: 'face', desc: '들어온 물건을 앞·왼쪽·오른쪽으로 번갈아 보낸다.' },
+  sorter: { name: '거름 상자', place: 'face', desc: '고른 물건은 앞으로, 나머지는 양옆으로 보낸다. 물건을 넣어 고른다.' },
+  lift: { name: '승강 벨트', place: 'face', load: 3, desc: '위로 쌓으면 물건을 들어 올린다. 맨 위에서 화살표 쪽으로 내보낸다.' },
   trade_box: { name: '교역 상자', place: 'face', desc: '넣은 물건이 팔려 동전과 경험치가 된다.' },
   furnace: { name: '화로', place: 'face', desc: '연료를 태워 광석을 주괴로 녹인다.' },
   millstone: { name: '맷돌', place: 'face', load: 40, desc: '밀은 밀가루로, 원석은 두 배의 가루로 간다.' },

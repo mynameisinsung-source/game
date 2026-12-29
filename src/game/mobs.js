@@ -1,7 +1,7 @@
 // 적과 동물, 동료 딸깍, 마을 사람
 import { move, inWater } from './physics.js';
 import { Puppet } from '../render/view.js';
-import { NPCS } from '../data/story.js';
+import { NPCS, QUESTS } from '../data/story.js';
 import { PLACES } from '../world/worldgen.js';
 import { B, BLOCKS } from '../data/blocks.js';
 import { sfx } from '../ui/audio.js';
@@ -11,7 +11,7 @@ export const MOBS = {
   rustbug: { name: '녹벌레', hp: 22, speed: 3.3, r: 0.3, h: 0.55, dmg: 5, xp: 12, reach: 1.3, rate: 1.1, coin: [1, 4], drops: [['scrap', 1, 2]] },
   hollow: { name: '헛돌이', hp: 55, speed: 2.5, r: 0.35, h: 1.85, dmg: 11, xp: 30, reach: 1.9, rate: 1.5, coin: [4, 10], drops: [['cracked_bell', 1, 1], ['scrap', 1, 3]], breaker: true },
   boiler: { name: '끓는 헛돌이', hp: 45, speed: 1.9, r: 0.42, h: 1.6, dmg: 12, xp: 36, reach: 13, rate: 2.6, ranged: true, coin: [5, 12], drops: [['sunstone', 1, 3], ['scrap', 1, 2]] },
-  boss: { name: '물레치기', hp: 1200, speed: 2.7, r: 1.1, h: 4.6, dmg: 26, xp: 0, reach: 4.6, rate: 3, boss: true, coin: [150, 150], drops: [['great_spring', 1, 1], ['precision', 3, 3], ['brass_ingot', 12, 12]] },
+  boss: { name: '물레치기', hp: 1900, speed: 2.7, r: 1.1, h: 4.6, dmg: 26, xp: 0, reach: 4.6, rate: 3, boss: true, coin: [150, 150], drops: [['great_spring', 1, 1], ['precision', 3, 3], ['brass_ingot', 12, 12]] },
 };
 const R = (a, b) => a + Math.random() * (b - a), turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * Math.min(1, k);
 
@@ -33,14 +33,15 @@ export class Mobs {
     const g = this.game, p = g.player, w = g.world; if ((this.timer -= dt) > 0) return; this.timer = g.quest?.id === 'night' ? 2 : 3.5;
     const foes = this.list.filter(m => !m.t.passive).length, night = g.sky.night > 0.6; if (foes > (g.quest?.id === 'night' ? 9 : 7)) return;
     if (this.list.filter(m => m.t.passive).length < 7) { const a = R(0, 6.28), x = p.x + Math.cos(a) * 34, z = p.z + Math.sin(a) * 34; if (w.get(x | 0, w.top(x | 0, z | 0), z | 0) === B.grass) this.spawnAt('sheep', x, z); }
+    const calm = !g.done && QUESTS.findIndex(q => q.id === 'night') > g.qi; if (calm && foes >= 2) return; // 첫 방어전 전에는 헛돌이가 오지 않는다
     for (let i = 0; i < 8; i++) {
       const a = R(0, 6.28), d = R(16, 30), x = Math.floor(p.x + Math.cos(a) * d), z = Math.floor(p.z + Math.sin(a) * d); if (x < 4 || z < 4 || x > 187 || z > 187) continue;
       let y = w.top(x, z) + 1; const v = PLACES.village, wave = g.quest?.id === 'night';
       if (p.y < y - 6) { y = Math.floor(p.y); while (y > 2 && !BLOCKS[w.get(x, y - 1, z)].solid) y--; if (w.get(x, y, z) || w.get(x, y + 1, z)) continue; }
       const l = w.lightAt(x, y, z), sun = l >> 4, blk = l & 15; if (blk > 6 || BLOCKS[w.get(x, y, z)].kind === 'water') continue;
       if (Math.hypot(x - v.x, z - v.z) < (wave ? 19 : 25)) continue;
-      if (sun < 4) { this.spawnAt(Math.random() < 0.7 || p.level < 4 ? 'rustbug' : 'hollow', x, z, y); return; }
-      if (night) { this.spawnAt(wave ? 'hollow' : Math.random() < 0.45 ? 'hollow' : p.level > 4 && Math.random() < 0.5 ? 'boiler' : 'rustbug', x, z, y); return; }
+      if (sun < 4) { this.spawnAt(calm || Math.random() < 0.7 || p.level < 4 ? 'rustbug' : 'hollow', x, z, y); return; }
+      if (night) { this.spawnAt(wave ? 'hollow' : calm ? 'rustbug' : Math.random() < 0.45 ? 'hollow' : p.level > 4 && Math.random() < 0.5 ? 'boiler' : 'rustbug', x, z, y); return; }
       if (PLACES.veins.some(q => q.b !== 'vein_sunstone' && Math.hypot(x - q.x, z - q.z) < 18) && foes < 3) { this.spawnAt('rustbug', x, z, y); return; }
     }
   }

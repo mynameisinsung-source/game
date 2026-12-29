@@ -85,6 +85,19 @@ export function generate(world, progress = () => {}) {
     for (let a = -3; a <= 3; a++) for (let c = -3; c <= 3; c++) { const d = Math.hypot(a, c); for (let k = 1; k < 5; k++) G(v.x + a, y + k, v.z + c, 0); if (d < 3.2 && rand() < 0.75) G(v.x + a, y, v.z + c, B.cobble); }
     for (let a = 0; a < 2; a++) for (let c = 0; c < 2; c++) for (let k = 0; k < 3; k++) G(v.x + a, y + k, v.z + c, B[v.b]);
   }
+  // 낡은 탑: 안에 상자가 있다 (상자는 game.js가 놓는다)
+  world.towers = [];
+  for (let i = 0; i < 400 && world.towers.length < 11; i++) {
+    const a = rand() * 6.283, d = 30 + rand() * 50, x = Math.round(96 + Math.cos(a) * d), z = Math.round(96 + Math.sin(a) * d); if (x < 8 || z < 8 || x > W - 9 || z > W - 9) continue; const h = height[x + z * W];
+    if (h <= WL + 1 || !clearOf(x, z, 5) || (Math.abs(x - 117) < 14 && Math.abs(z - 96) < 14) || world.towers.some(t => Math.hypot(t.x - x, t.z - z) < 22)) continue;
+    const top = 5 + ((rand() * 4) | 0);
+    for (let p = -3; p <= 3; p++) for (let q = -3; q <= 3; q++) {
+      const e = Math.max(Math.abs(p), Math.abs(q)), corner = Math.abs(p) === 3 && Math.abs(q) === 3; if (corner) continue;
+      for (let y = Math.min(h, height[x + p + (z + q) * W]); y <= h; y++) G(x + p, y, z + q, rand() < 0.3 ? B.cobble : B.ruin_brick);
+      for (let y = 1; y <= top + 3; y++) G(x + p, h + y, z + q, e === 3 && y <= top - ((rand() * 3) | 0) && !(q === 3 && p === 0 && y < 3) ? (rand() < 0.25 ? B.cobble : B.ruin_brick) : 0);
+    }
+    G(x - 2, h + 1, z - 1, B.torch); G(x + 2, h + 1, z - 2, B.log); G(x + 2, h + 2, z - 2, rand() < 0.5 ? B.lamp : 0); world.towers.push({ x, y: h + 1, z: z - 2 });
+  }
   village(G, rand); ruin(G, rand);
   progress(0.85);
   world.lightAll();
@@ -137,7 +150,7 @@ function village(G, rand) {
   // 추 구덩이: 딸깍이 돌에 눌려 있다
   for (let x = 110; x <= 114; x++) for (let z = 96; z <= 100; z++) for (let y = 17; y <= 20; y++) G(x, y, z, x > 110 && x < 114 && z > 96 && z < 100 && y > 18 ? 0 : B.cobble);
   for (let x = 111; x <= 113; x++) for (let z = 97; z <= 99; z++) G(x, 21, z, 0);
-  G(113, 19, 97, B.planks); G(113, 20, 97, 0); G(111, 19, 97, B.torch); G(112, 19, 98, B.rubble); G(112, 20, 99, B.rubble); G(111, 19, 99, B.rubble); G(113, 19, 99, B.cobble); G(113, 20, 99, 0);
+  G(113, 19, 97, B.planks); G(112, 19, 97, B.planks); G(112, 20, 97, B.planks); G(111, 19, 97, B.torch); G(112, 19, 98, B.rubble); G(112, 20, 99, B.rubble); G(111, 19, 99, B.rubble); G(113, 19, 99, B.cobble); G(113, 20, 99, 0);
   G(113, f + 5, 93, B.lamp); G(113, f + 5, 99, B.lamp); G(113, f + 6, 93, B.log); G(113, f + 6, 99, B.log);
   for (let z = 92; z <= 100; z++) for (let x = 118; x <= 123; x++) { for (let k = 22; k < 27; k++) G(x, k, z, 0); for (let k = 19; k <= 21; k++) G(x, k, z, B.water); }
 }

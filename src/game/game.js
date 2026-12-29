@@ -14,8 +14,8 @@ import { Mobs } from './mobs.js';
 import { blockHeight, hits } from './physics.js';
 import { sfx, mood } from '../ui/audio.js';
 
-const KEY = 'gears.save.v1', DAY = 780;
-export const HAS_UI = { chest: 1, furnace: 1, millstone: 1, press: 1, assembler: 1, drill: 1, steam_engine: 1, trade_box: 1 };
+const KEY = 'gears.save.v1', DAY = 1080;
+export const HAS_UI = { chest: 1, furnace: 1, millstone: 1, press: 1, assembler: 1, drill: 1, steam_engine: 1, trade_box: 1, sorter: 1 };
 export const readSave = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 export const clearSave = () => { try { localStorage.removeItem(KEY); } catch { /* 저장소를 못 쓰는 환경 */ } };
 export const placePos = at => at === 'field' ? { x: 89, z: 110, name: '밀밭' } : NPCS[at] || PLACES[at] || PLACES.veins.find(v => v.b === at);
@@ -39,7 +39,7 @@ export class Game {
       this.growing.forEach(g => { if (typeof g.t !== 'number') g.t = 5; });
     } else {
       const s = PLACES.spawn; Object.assign(p, { x: s.x + 0.5, z: s.z + 0.2, y: w.top(s.x, s.z) + 1.01, yaw: Math.PI / 2 }); this.inv.add('wrench'); this.inv.add('bread', 2);
-      this.addMachine('millstone', 114, 22, 94, 1); this.prog = this.quest.goals.map(() => 0);
+      this.addMachine('millstone', 114, 22, 94, 1); for (const t of w.towers) { const c = this.addMachine('chest', t.x, t.y, t.z, 0); this.loot(Math.hypot(t.x - 96, t.z - 96) < 45).forEach(([k, n], i) => (c.slots[i * 2] = { k, n })); } this.prog = this.quest.goals.map(() => 0);
     }
     this.mobs.init(); if (this.flags.pal) Object.assign(this.mobs.pal, { x: p.x, y: p.y + 0.2, z: p.z + 1 }); this.factory.update(0.001);
   }
@@ -47,11 +47,13 @@ export class Game {
     const p = this.player, w = this.world; if (!w || p.dead) return false;
     const data = { v: 1, seed: w.seed, edits: [...w.edits], machines: [...w.entities.values()].map(({ mat, light, ...e }) => packMachine(e)), slots: this.inv.slots, equip: this.inv.equip, sel: this.inv.sel, clock: this.clock, qi: this.qi, prog: this.prog, flags: this.flags, growing: this.growing, done: this.done, stats: this.stats, order: this.order,
       player: { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, level: p.level, xp: p.xp, points: p.points, stats: p.stats, hp: p.hp, st: p.st, coin: p.coin, ammo: p.ammo } };
-    try { localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch { return false; }
+    try { localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch { if (!this.warned) { this.warned = 1; this.toast('이 화면에서는 진행이 저장되지 않습니다', 'bad'); } return false; }
   }
   addMachine(type, x, y, z, d) { const m = MACHINES[type]; return this.world.addEntity(newMachine(type, x, y, z, d, m.place === 'axis' ? d >> 1 : undefined)); }
 
   // ---- 물건
+  // 옛 창고: 섬 곳곳의 낡은 탑에 놓인 상자
+  loot(near) { const r = Math.random, pick = (a, n) => { const o = []; for (let i = 0; i < n; i++) o.push(a[(r() * a.length) | 0]); return o; }; return pick([['copper_ingot', 6], ['iron_ingot', 4], ['zinc_ingot', 4], ['sunstone', 8], ['bread', 3], ['potion', 2], ['cracked_bell', 1], ['cog', 6], ['belt', 8], ['copper_plate', 4], ...(near ? [] : [['brass_plate', 3], ['precision', 1], ['potion', 4], ['cracked_bell', 3]])], near ? 3 : 5); }
   drop(k, n, x, y, z, delay = 0.5) { if (n > 0) this.drops.push({ id: this.dropId++, k, n, x, y, z, vx: (Math.random() - 0.5) * 2, vy: 2.5, vz: (Math.random() - 0.5) * 2, r: 0.12, h: 0.25, bounce: true, t: -delay }); }
   give(k, n = 1) { const left = this.inv.add(k, n); if (n - left) this.emit('collect', { k, n: n - left }); if (left) this.drop(k, left, this.player.x, this.player.y + 1, this.player.z, 2); this.emit('inv', {}); }
   addCoin(n) { this.player.coin += n; if (n > 0) sfx('coin'); this.emit('coin', { n }); }
@@ -72,7 +74,7 @@ export class Game {
   eyePos() { const p = this.player; return { x: p.x, y: p.y + (this.input?.sneak ? 1.42 : p.eye), z: p.z }; }
   look() { return this.ray || { o: this.eyePos(), v: { x: 0, y: 0, z: 1 } }; } // main이 카메라에 맞춰 ray를 채운다
   target(max = 5) {
-    const { o, v } = this.look(), hit = this.world.raycast(o, v, max), who = this.mobs.pick(o, v, Math.min(max, hit ? hit.t : max)); return { hit, who };
+    const { o, v } = this.look(), wheel = this.inv.item?.machine === 'waterwheel', hit = this.world.raycast(o, v, max, wheel ? (id, x, y, z) => id && !(BLOCKS[id].kind === 'water' && this.world.get(x, y + 1, z) === id) : undefined), who = this.mobs.pick(o, v, Math.min(max, hit ? hit.t : max)); return { hit, who };
   }
   // ---- 왼쪽 단추: 공격과 캐기
   primary(dt, fresh) {
@@ -173,6 +175,7 @@ export class Game {
   say(lines, then) { if (lines?.length) this.emit('dialog', { steps: lines.map(([s, t]) => s ? { type: 'line', speaker: s, text: t } : { type: 'action', text: t }), then }); else then?.(); }
   talk(n) { sfx('click'); const q = this.quest, extra = q?.talk?.[n.id]; if (extra && !this.flags['heard' + extra]) { this.flags['heard' + extra] = 1; this.scene_(extra, () => this.emit('talk', { k: n.id })); return; } const first = q?.goals.some((g, i) => g.ev === 'talk' && g.k === n.id && this.prog[i] < 1); if (first) { this.emit('talk', { k: n.id }); return; } this.emit('npc', { n, line: n.idle[(Math.random() * n.idle.length) | 0] }); }
   pal() { sfx('click'); if (!this.flags.pal) { if (this.quest?.id !== 'find') { this.toast('…딸깍. 돌 밑에서 소리가 난다.'); return; } this.flags.pal = 1; sfx('ring'); this.emit('find', { k: 'pal' }); return; } const h = this.quest && HINTS[this.quest.id]; this.emit('bark', { who: '딸깍', t: h || '아무것도 안 하고 계십니다. 잘하고 계십니다.' }); }
+  get guides() { const g = this.quest?.guide; return this.done || !g ? [] : g.filter(([, x, y, z]) => !this.world.entity(x, y, z)); }
   bark(key, every) { if (!this.flags.pal || (this.barkT[key] || -1e9) > this.time - every) return; this.barkT[key] = this.time; const l = BARKS[key]?.filter(b => b[0] === '딸깍'); if (l?.length) { const b = l[(Math.random() * l.length) | 0]; this.emit('bark', { who: b[0], t: b[1] }); } }
   sayBoss(t) { this.emit('bark', { who: '물레치기', t }); }
   altar() {
@@ -194,6 +197,7 @@ export class Game {
     q.goals.forEach((g, i) => { if (g.ev === e && (!g.k || g.k === d.k) && this.prog[i] < g.n) { this.prog[i] = Math.min(g.n, this.prog[i] + (d.n || 1)); hit = true; } }); if (hit) this.emit('quest', {});
   }
   poll() {
+    for (const t of this.world.towers) if (!this.flags['t' + t.x] && Math.hypot(t.x - this.player.x, t.z - this.player.z) < 9) { this.flags['t' + t.x] = 1; this.toast('낡은 탑을 찾았다', 'done'); this.gainXp(40); this.mobs.spawnAt('rustbug', t.x, t.z, t.y); this.mobs.spawnAt('rustbug', t.x, t.z + 1, t.y); }
     const q = this.quest; if (!q || this.done) return; let ch = false; const set = (i, v) => { if (v !== this.prog[i]) { this.prog[i] = v; ch = true; } };
     q.goals.forEach((g, i) => { if (g.have && this.prog[i] < g.n) set(i, Math.min(g.n, this.inv.count(g.have))); else if ((g.ev === 'powered' || g.ev === 'running') && this.prog[i] < 1) { for (const e of this.world.entities.values()) if (e.type === g.k && e.rpm) set(i, 1); } else if (g.ev === 'reach' && this.prog[i] < 1) { const a = placePos(g.k); if (Math.hypot(a.x - this.player.x, a.z - this.player.z) < 13) set(i, 1); } });
     if (ch) this.emit('quest', {}); if (!this.busyTalk && q.goals.every((g, i) => this.prog[i] >= g.n)) this.finish(q);

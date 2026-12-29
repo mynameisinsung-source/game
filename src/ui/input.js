@@ -17,7 +17,7 @@ export class Input {
     document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === this.cv; if (was && !this.locked) { this.fire = this.use = false; this.on('unlock'); } }); document.addEventListener('pointerlockerror', () => this.fallback());
     this.cv.addEventListener('mousedown', e => { if (this.touch && e.sourceCapabilities?.firesTouchEvents) return; this.on('wake'); if (!this.active) return; if (!this.locked && !this.noLock) { this.lock(); return; } if (e.button === 0) { this.fire = this.fireNew = true; } else if (e.button === 2) { this.use = this.useNew = true; } });
     addEventListener('mouseup', e => { if (e.button === 0) this.fire = false; if (e.button === 2) this.use = false; }); addEventListener('contextmenu', e => e.preventDefault());
-    addEventListener('mousemove', e => { if (!this.active || (!this.locked && !this.noLock) || (this.touch && !this.locked)) return; if (Math.abs(e.movementX) > 300) return; this.dx += e.movementX; this.dy += e.movementY; });
+    addEventListener('mousemove', e => { if (!this.active || (!this.locked && !this.noLock) || (this.touch && !this.locked)) return; if (!this.locked) { if (this.mx !== undefined) { this.dx += e.clientX - this.mx; this.dy += e.clientY - this.my; } this.mx = e.clientX; this.my = e.clientY; return; } if (Math.abs(e.movementX) > 300) return; this.dx += e.movementX; this.dy += e.movementY; });
     addEventListener('wheel', e => { if (this.active) this.on('wheel', Math.sign(e.deltaY)); }, { passive: true });
   }
   touchy() {
@@ -33,6 +33,7 @@ export class Input {
   }
   poll() {
     const k = this.keys, a = this.active; this.f = a ? (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + (this.tf || 0) : 0; this.s = a ? (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + (this.ts || 0) : 0;
+    if (a && this.noLock && !this.touch && this.mx !== undefined) { const u = this.mx / innerWidth - 0.5, v = this.my / innerHeight - 0.5, z = q => Math.sign(q) * Math.max(0, Math.abs(q) - 0.36) * 100; this.dx += z(u); this.dy += z(v); } // 마우스를 잠글 수 없으면 가장자리에서 계속 돈다
     this.jump = a && !!(k.Space || this.tj); this.sprint = !!(k.ShiftLeft || k.ShiftRight || this.trun); this.sneak = !!(k.ControlLeft || k.KeyX); this.runBtn.classList.toggle('on', !!this.trun); if (!a) { this.fire = this.use = this.fireNew = this.useNew = false; this.dx = this.dy = 0; } return this;
   }
   clear() { this.fireNew = this.useNew = false; this.dx = this.dy = 0; }

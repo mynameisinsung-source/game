@@ -4,10 +4,11 @@ import { SCENES_B, NPCS_B, QUESTS_B, HINTS_B, GOALS_B } from './baram-story.js';
 import { SCENES_S, NPCS_S, QUESTS_S, HINTS_S, GOALS_S } from './soe-story.js';
 import { SCENES_N, NPCS_N, QUESTS_N, HINTS_N, GOALS_N } from './noon-story.js';
 import { SCENES_T, NPCS_T, QUESTS_T, HINTS_T, GOALS_T } from './salt-story.js';
+import { stage } from './stage.js';
 import { SCENES_X, NPCS_X, QUESTS_X, HINTS_X, GOALS_X } from './axle-story.js';
 // 전투 앞뒤로 나뉘는 장면은 반으로 쪼갠다
 const cut = (id, a, b) => ({ steps: RAW[id].steps.slice(a, b).map(s => s.text ? { ...s, text: s.text.replace(/^전투\. /, '') } : s) });
-export const SCENES = { ...RAW, S06a: cut('S06', 0, 3), S06b: cut('S06', 3), S09a: cut('S09', 0, 3), S09b: cut('S09', 4), ...SCENES_B, ...SCENES_S, ...SCENES_N, ...SCENES_T, ...SCENES_X };
+export const SCENES = stage({ ...RAW, S06a: cut('S06', 0, 3), S06b: cut('S06', 3), S09a: cut('S09', 0, 3), S09b: cut('S09', 4), ...SCENES_B, ...SCENES_S, ...SCENES_N, ...SCENES_T, ...SCENES_X });
 export const TITLE = '태엽이 다 풀리기 전에';
 export const WORLD_NAME = '가락지';
 export const NPCS = {

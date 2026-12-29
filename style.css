@@ -1,3 +1,4 @@
+body{word-break:keep-all;overflow-wrap:anywhere}
 :root{color-scheme:dark;--deep:#0f2b2b;--panel:#143634;--slot:#0c2322;--line:#c98a4a;--brass:#f0c050;--ink:#f6eeda;--mute:#a9bdb3;--red:#e0574a;--teal:#6fd8c8;--ease:cubic-bezier(.2,.9,.3,1)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#0f2b2b;color:var(--ink);font:15px/1.5 "IBM Plex Sans KR","Apple SD Gothic Neo","Noto Sans KR",sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}

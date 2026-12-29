@@ -42,6 +42,8 @@ const ART = {
 // 땅에 선 것들이 대사 상자에 가리지 않게 그림을 위로 올리고, 아래는 마지막 줄로 채운다
 const FULL = ['black', 'barrack', 'bedroom', 'dawn', 'cityday', 'skylid', 'unwind'], UP = 120;
 const raise = c => { const t = document.createElement('canvas'), x = c.getContext('2d'); t.width = K; t.height = L; t.getContext('2d').drawImage(c, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.shadowBlur = 0; x.drawImage(t, 0, UP, K, L - UP, 0, 0, K, L - UP); x.drawImage(t, 0, L - 2, K, 1, 0, L - UP, K, UP); };
+// 세로 화면에서 옆이 잘릴 때 꼭 보여야 하는 곳
+const FOCUS = { arrive: '19%', feast: '24%', millday: '34%' };
 export const ART_KEYS = Object.keys(ART);
 let now = null;
-export function showArt(el, key) { if (key === undefined) return; if (key === now) return; now = key; if (!key) { el.hidden = true; el.innerHTML = ''; return; } const c = document.createElement('canvas'); c.width = K; c.height = L; ART[key](c.getContext('2d')); if (!FULL.includes(key)) raise(c); el.hidden = false; const old = [...el.children]; el.append(c); requestAnimationFrame(() => requestAnimationFrame(() => c.classList.add('in'))); setTimeout(() => old.forEach(o => o.remove()), 1300); }
+export function showArt(el, key) { if (key === undefined) return; if (key === now) return; now = key; if (!key) { el.hidden = true; el.innerHTML = ''; return; } const c = document.createElement('canvas'); c.width = K; c.height = L; c.style.objectPosition = `${FOCUS[key] || '50%'} 50%`; ART[key](c.getContext('2d')); if (!FULL.includes(key)) raise(c); el.hidden = false; const old = [...el.children]; el.append(c); requestAnimationFrame(() => requestAnimationFrame(() => c.classList.add('in'))); setTimeout(() => old.forEach(o => o.remove()), 1300); }

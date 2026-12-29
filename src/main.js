@@ -114,7 +114,7 @@ function frame(dt) {
   const under = BLOCKS[game.world.get(Math.floor(c.x), Math.floor(c.y + 0.12), Math.floor(c.z))].kind === 'water'; sky.update(game.clock, c, far, under);
   renderer.clear(); renderer.info.reset(); renderer.render(scene, camera);
   if (playing && !settings.third && !p.dead) {
-    const l = game.world.lightAt(p.x, p.y + 1.4, p.z), li = Math.max((l >> 4) / 15 * sky.day, (l & 15) / 15 * 0.9, 0.08); hemi2.intensity = 2.1 * li; sun2.intensity = 2.2 * li; for (const m of heldMats()) m.envMapIntensity = 0.55 * li; const s = game.swing > 0 ? Math.sin((1 - game.swing) * Math.PI) : 0, b = Math.sin(p.bob * 3) * 0.012, tall = innerWidth < innerHeight, x = tall ? 0.17 : 0.42; view.scale.setScalar(tall ? 0.72 : 1); sway.x += (-input.dx * 0.0004 - sway.x) * 0.1; view.position.set(x - s * 0.16, -0.36 + Math.abs(b) - s * 0.02, -0.72 - s * 0.12); view.rotation.set(-s * 0.95, s * 0.35, 0); renderer.clearDepth(); renderer.render(hand, handCam);
+    const l = game.world.lightAt(p.x, p.y + 1.4, p.z), li = Math.max((l >> 4) / 15 * sky.day, (l & 15) / 15 * 0.9, 0.08); hemi2.intensity = 2.1 * li; sun2.intensity = 2.2 * li; for (const m of heldMats()) m.envMapIntensity = 0.55 * li; const s = game.swing > 0 ? Math.sin((1 - game.swing) * Math.PI) : 0, b = Math.sin(p.bob * 3) * 0.012, tall = innerWidth < innerHeight, x = tall ? 0.13 : 0.42, up = tall && input.touch ? 0.13 : 0; view.scale.setScalar(tall ? 0.72 : 1); sway.x += (-input.dx * 0.0004 - sway.x) * 0.1; view.position.set(x - s * 0.16, -0.36 + up + Math.abs(b) - s * 0.02, -0.72 - s * 0.12); view.rotation.set(-s * 0.95, s * 0.35, 0); renderer.clearDepth(); renderer.render(hand, handCam);
   }
   if (playing) ui.frame(dt, camera, v3);
 }

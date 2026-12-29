@@ -51,14 +51,9 @@ npm test         # 기계 계산 자동 테스트
 
 ## 모델 교체
 
-지금 모델은 전부 코드로 만든 임시 도형입니다. `assets/models/`에 GLB를 넣고 `src/render/models.js`의 `MODEL_FILES`에 한 줄 적으면 그 모델로 바뀝니다. 파일을 못 읽으면 임시 도형으로 돌아갑니다.
+모델은 `assets/models/hi/`(PC용)와 `assets/models/lite/`(휴대폰용)의 GLB입니다. `src/render/models.js`의 `MODEL_FILES`에 적힌 이름만 읽고, 파일을 못 읽으면 코드로 만든 임시 도형으로 돌아갑니다.
 
-```js
-export const MODEL_FILES = {
-  hollow: 'assets/models/hollow.glb',
-  millstone: 'assets/models/millstone.glb',
-};
-```
+원본 GLB를 바꿨다면 `tools/pack-models.mjs`로 두 벌을 다시 만듭니다. 사용법은 그 파일 맨 위에 있습니다.
 
 - **캐릭터** (`player`, `npc_miller`, `npc_smith`, `npc_kid`, `ttalkkak`, `hollow`, `rustbug`, `boiler`, `sheep`, `boss`): 발밑이 원점, 앞은 +Z, 크기는 미터 단위. 애니메이션 이름이 `idle`, `walk`, `attack`이면 저절로 재생합니다. `hit`, `wind_down`, `talk`, `sit`도 있으면 맞을 때, 멈출 때, 말할 때, 쉴 때 씁니다. 키는 플레이어 1.75, 헛돌이 1.9, 딸깍 0.8, 물레치기 5.
 - **기계** (`src/data/machines.js`의 이름): 한 칸이 1×1×1, 가운데가 원점, 앞(또는 회전축)은 +X. 이름이 `spin_`으로 시작하는 부분은 X축으로 돕니다. `part1_`처럼 `part숫자_`로 시작하는 부분은 임시 도형(`models.js`의 `MACHINE_MODELS`)의 같은 번호 조각과 똑같이 움직입니다.
@@ -66,4 +61,4 @@ export const MODEL_FILES = {
 
 ## 사용한 것
 
-[three.js](https://threejs.org) 0.186.1 (MIT, `vendor/THREE-LICENSE`). 그 밖의 그림, 모델, 소리는 모두 이 저장소의 코드가 만듭니다.
+[three.js](https://threejs.org) 0.186.1 (MIT, `vendor/THREE-LICENSE`). 모델은 이 프로젝트에서 Blender 스크립트로 만들었고, 그 밖의 그림과 소리는 이 저장소의 코드가 만듭니다.

@@ -16,7 +16,7 @@ import { startAudio, setVolume, vol } from './ui/audio.js';
 import { hits } from './game/physics.js';
 
 const $ = id => document.getElementById(id), cv = $('view'), input = new Input(cv), mobile = input.touch;
-const settings = { view: mobile ? 4 : 6, sens: 1, sfx: 0.7, music: 0.45, shadow: !mobile, third: false };
+const settings = { view: mobile ? 4 : 6, sens: 1, sfx: 0.7, music: 0.45, shadow: !mobile, third: false, fine: !mobile };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('gears.settings') || '{}')); } catch { /* 기본값 사용 */ }
 const keep = () => { try { localStorage.setItem('gears.settings', JSON.stringify(settings)); } catch { /* 무시 */ } };
 const progress = r => { $('load').firstElementChild.style.width = `${r * 100}%`; }, tick = () => new Promise(r => setTimeout(r, 0));
@@ -31,7 +31,7 @@ const resize = () => { const w = innerWidth, h = innerHeight; renderer.setPixelR
 
 // ---- 준비
 progress(0.05); await tick();
-shared.uTiles.value = await buildTiles(); await loadModels(); progress(0.15); await tick(); buildIcons(renderer); progress(0.25); await tick();
+shared.uTiles.value = await buildTiles(); await loadModels(settings.fine ? 'hi' : 'lite', r => progress(0.05 + r * 0.12)); progress(0.17); await tick(); buildIcons(renderer); progress(0.25); await tick();
 const sky = new Sky(scene, settings.shadow), particles = new Particles(scene), save = readSave(), game = new Game({ scene, sky, particles }); game.settings = settings;
 const pal = {}; game.palette = b => pal[b.key] ??= (() => { const t = TILE_CANVAS[TILE[b.tiles.side]].getContext('2d').getImageData(0, 0, 32, 32).data, o = []; for (let i = 0; i < 40 && o.length < 5; i++) { const j = ((i * 397) % 1024) * 4; if (t[j + 3] > 100) o.push(`rgb(${t[j]},${t[j + 1]},${t[j + 2]})`); } return o; })();
 game.start(save, r => progress(0.25 + r * 0.3)); progress(0.6); await tick();
@@ -59,7 +59,7 @@ input.on = act;
 
 // ---- 손에 든 물건
 const armGeo = new Build().box(0, 0, 0, 0.12, 0.6, 0.12, '#3f7f7c').box(0, 0.35, 0, 0.115, 0.13, 0.115, '#8a5a34').geo(), armMat = new THREE.MeshLambertMaterial({ vertexColors: true }), arm = new THREE.Mesh(armGeo, armMat), view = new THREE.Group(), grip = new THREE.Group(); hand.add(view); view.add(arm, grip); arm.position.set(0.06, -0.3, 0.12); arm.rotation.set(-0.9, 0, 0.15); let heldKey, sway = { x: 0, y: 0 };
-const bodyGrip = new THREE.Group(); bodyGrip.position.set(0, -0.55, 0.08); body.parts.armR?.add(bodyGrip);
+const bodyGrip = new THREE.Group(); bodyGrip.position.set(0, -0.55, 0.08); const handR = body.model?.getObjectByName('handR'); if (handR) { bodyGrip.position.set(0, 0.06, 0); bodyGrip.rotation.set(Math.PI / 2, 0, 0); handR.add(bodyGrip); } else body.parts.armR?.add(bodyGrip);
 function hold(k) {
   if (k === heldKey) return; heldKey = k; grip.clear(); bodyGrip.clear(); if (!k) return; const a = itemMesh(k), b = itemMesh(k), it = ITEMS[k]; grip.add(a); bodyGrip.add(b);
   if (a.userData.block) { a.scale.multiplyScalar(0.24); a.position.set(-0.05, 0.05, -0.12); a.rotation.set(0.1, 0.7, 0); b.scale.multiplyScalar(0.3); b.position.set(0, 0, 0.2); }

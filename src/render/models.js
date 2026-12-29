@@ -3,10 +3,12 @@
 import * as THREE from 'three';
 import { MACHINES } from '../data/machines.js';
 
-export const MODEL_FILES = {
-  // cog: 'assets/models/cog.glb',            기계: 1칸 크기, 가운데가 원점, 앞은 +X, 회전축은 X
-  // hollow: 'assets/models/hollow.glb',      캐릭터: 발밑이 원점, 앞은 +Z
-};
+// 여기 적힌 이름은 assets/models/hi/ (PC)와 assets/models/lite/ (휴대폰)에서 GLB를 읽는다. 지우면 임시 도형을 쓴다.
+//   기계: 1칸 크기, 가운데가 원점, 앞은 +X, 회전축은 X.  캐릭터: 발밑이 원점, 앞은 +Z.
+export const MODEL_FILES = [
+  'shaft', 'cog', 'big_cog', 'gearbox', 'crank', 'waterwheel', 'windmill', 'steam_engine', 'belt', 'chest', 'funnel', 'splitter', 'sorter', 'lift', 'trade_box', 'furnace', 'millstone', 'press', 'drill', 'assembler', 'turret',
+  'player', 'npc_miller', 'npc_smith', 'npc_kid', 'ttalkkak', 'hollow', 'rustbug', 'boiler', 'sheep', 'boss',
+];
 const V = (...a) => new THREE.Vector3(...a), M = () => new THREE.Matrix4();
 export const C = { wood: '#a8784a', woodD: '#7a5230', woodL: '#c89a66', stone: '#8b9093', stoneD: '#666b70', stoneL: '#a9aeb0', brass: '#d9a546', brassL: '#f2cb72', brassD: '#94672a', copper: '#cf7548', copperD: '#8d4a2c', iron: '#8e979d', ironD: '#565e65', ironL: '#c3cbd0', dark: '#2b2d31', teal: '#6fd8c8', glow: '#ffb84a', cloth: '#e9dcc0', red: '#b8433a' };
 

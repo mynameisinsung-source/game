@@ -1,6 +1,6 @@
 // 게임 규칙: 캐기·놓기·싸우기·퀘스트·저장. 화면 표시는 ui.js, 그리기는 main.js가 맡는다.
 import { World, idx, W, SOLID } from '../world/world.js';
-import { generate, PLACES } from '../world/worldgen.js';
+import { REGIONS, airColumns, blow, streaks, ropeLinks, ride, rideStep, flicker, flickering, catchUp } from './region.js';
 import { BLOCKS, B } from '../data/blocks.js';
 import { ITEMS } from '../data/items.js';
 import { MACHINES, DIR } from '../data/machines.js';
@@ -15,37 +15,57 @@ import { blockHeight, hits } from './physics.js';
 import { sfx, mood } from '../ui/audio.js';
 
 const KEY = 'gears.save.v1', DAY = 1080;
-export const HAS_UI = { chest: 1, furnace: 1, millstone: 1, press: 1, assembler: 1, drill: 1, steam_engine: 1, trade_box: 1, sorter: 1 };
+export const HAS_UI = { chest: 1, furnace: 1, millstone: 1, press: 1, assembler: 1, drill: 1, steam_engine: 1, trade_box: 1, sorter: 1, signpost: 1, lockbox: 1 };
 export const readSave = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 export const clearSave = () => { try { localStorage.removeItem(KEY); } catch { /* 저장소를 못 쓰는 환경 */ } };
-export const placePos = at => at === 'field' ? { x: 89, z: 110, name: '밀밭' } : NPCS[at] || PLACES[at] || PLACES.veins.find(v => v.b === at);
 
 export class Game {
-  constructor({ scene, sky, particles }) { Object.assign(this, { scene, sky, particles, listeners: {}, drops: [], dropId: 0, time: 0, clock: 0.36, shake: 0, stop: 0, slow: 0, combo: 0, comboT: 0, flags: {}, qi: 0, prog: [], growing: [], rot: 0, mining: null, cool: 0, swing: 0, barkT: {}, done: false, stats: { made: 0, sold: 0 }, order: null, tally: {} }); }
+  constructor({ scene, sky, particles }) { Object.assign(this, { scene, sky, particles, listeners: {}, drops: [], dropId: 0, time: 0, clock: 0.36, shake: 0, stop: 0, slow: 0, combo: 0, comboT: 0, flags: {}, qi: 0, prog: [], growing: [], rot: 0, mining: null, cool: 0, swing: 0, barkT: {}, done: false, stats: { made: 0, sold: 0 }, order: null, tally: {}, region: 'mul', away: {}, columns: [], ropes: [] }); }
   on(e, f) { (this.listeners[e] ||= []).push(f); }
-  emit(e, d) { this.track(e, d); for (const f of this.listeners[e] || []) f(d); }
+  emit(e, d) { this.track(e, d); if (this.quiet) return; for (const f of this.listeners[e] || []) f(d); }
   toast(t, c) { this.emit('toast', { t, c }); }
   dist(o) { return Math.hypot(o.x - this.player.x, o.y - this.player.y, o.z - this.player.z); }
   get quest() { return QUESTS[this.qi]; }
+  get places() { return REGIONS[this.region].places; }
+  place_(at) { const P = this.places; if (at === 'field') return { x: 89, z: 110, name: '밀밭' }; const n = this.mobs.npcs.find(n => n.id === at); return n ? { x: n.hx, z: n.hz, y: n.air ? undefined : n.y, name: n.name } : P[at] || P.veins.find(v => v.b === at); }
+  // 지금 할 일이 있는 곳. 다른 지역의 일이면 길목을 가리킨다
+  get goalPos() { const q = this.quest; if (this.done || !q) return null; if ((q.region || 'mul') !== this.region || q.at === 'gate') { const s = this.sign; return s && { x: s.x + 0.5, y: s.y, z: s.z + 0.5, name: '길목 이정표' }; } return q.at ? this.place_(q.at) : null; }
 
   start(save, progress) {
-    const seed = save?.seed ?? ((Math.random() * 1e9) | 0); this.world = new World(seed); this.world.gen = save ? save.gen || 1 : 2; generate(this.world, progress); this.inv = new Inventory(); this.player = new Player(this); this.mobs = new Mobs(this);
-    const w = this.world, p = this.player;
-    this.factory = new Factory({ world: w, emit: (e, d) => this.emit(e, d), spill: (k, n, x, y, z) => this.drop(k, n, x, y, z, 0), shoot: e => this.turret(e) });
+    this.inv = new Inventory(); this.player = new Player(this); this.mobs = new Mobs(this); const p = this.player; this.region = save?.region || 'mul'; this.away = save?.away || {};
     if (save) {
-      for (const [i, id] of save.edits) { w.blocks[i] = id; w.edits.set(i, id); }
-      for (const e of save.machines) { w.entities.set(idx(e.x, e.y, e.z), e); w.blocks[idx(e.x, e.y, e.z)] = B.entity; } w.version++; w.lightAll();
-      Object.assign(p, save.player); this.inv.slots = save.slots; this.inv.equip = save.equip; this.inv.sel = save.sel; Object.assign(this, { clock: save.clock, qi: save.qi, prog: save.prog, flags: save.flags, growing: save.growing, done: save.done, stats: save.stats, order: save.order, tally: save.tally || {}, time: save.time || 0 });
+      Object.assign(p, save.player); this.inv.slots = save.slots; this.inv.equip = save.equip; this.inv.sel = save.sel; Object.assign(this, { clock: save.clock, qi: save.qi, prog: save.prog, flags: save.flags, done: save.done, stats: save.stats, order: save.order, tally: save.tally || {}, time: save.time || 0 });
+      if (this.done && this.quest) { this.done = false; this.fresh = true; } // 새 이야기가 더해지기 전에 끝까지 한 저장
+      if (this.quest && this.prog.length !== this.quest.goals.length) this.prog = this.quest.goals.map((_, i) => this.prog[i] || 0);
+    } else { this.inv.add('wrench'); this.inv.add('bread', 2); this.prog = this.quest.goals.map(() => 0); }
+    this.build(save, progress); if (!save) { const s = this.places.spawn; Object.assign(p, { x: s.x + 0.5, z: s.z + 0.2, y: this.world.top(s.x, s.z) + 1.01, yaw: Math.PI / 2 }); }
+    this.mobs.init(); if (this.flags.pal) Object.assign(this.mobs.pal, { x: p.x, y: p.y + 0.2, z: p.z + 1 }); this.factory.update(0.001);
+  }
+  // 지역 하나를 만든다. part는 저장된 지역 조각 (없으면 새로)
+  build(part, progress) {
+    const D = REGIONS[this.region], w = this.world = new World(part?.seed ?? ((Math.random() * 1e9) | 0)); w.gen = part ? part.gen || 1 : D.gen; D.make(w, progress); this.growing = part?.growing || []; this.drops = []; this.mining = null;
+    this.factory = new Factory({ world: w, emit: (e, d) => this.emit(e, d), spill: (k, n, x, y, z) => { if (this.drops.length < 400) this.drop(k, n, x, y, z, 0); }, shoot: e => !this.quiet && this.turret(e) });
+    if (part) {
+      for (const [i, id] of part.edits) { w.blocks[i] = id; w.edits.set(i, id); }
+      for (const e of part.machines) { const i = idx(e.x, e.y, e.z); w.entities.set(i, e); w.blocks[i] = B.entity; if (e.on) w.glow.set(i, 15); } w.version++; w.lightAll();
       this.growing.forEach(g => { if (typeof g.t !== 'number') g.t = 5; });
     } else {
-      const s = PLACES.spawn; Object.assign(p, { x: s.x + 0.5, z: s.z + 0.2, y: w.top(s.x, s.z) + 1.01, yaw: Math.PI / 2 }); this.inv.add('wrench'); this.inv.add('bread', 2);
-      this.addMachine('millstone', 114, 22, 94, 1); for (const t of w.towers) { const c = this.addMachine('chest', t.x, t.y, t.z, 0); this.loot(Math.hypot(t.x - 96, t.z - 96) < 45).forEach(([k, n], i) => (c.slots[i * 2] = { k, n })); } this.prog = this.quest.goals.map(() => 0);
+      if (this.region === 'mul') this.addMachine('millstone', 114, 22, 94, 1); for (const t of w.towers) { const c = this.addMachine('chest', t.x, t.y, t.z, 0); this.loot(Math.hypot(t.x - 96, t.z - 96) < 45).forEach(([k, n], i) => (c.slots[i * 2] = { k, n })); }
     }
-    this.mobs.init(); if (this.flags.pal) Object.assign(this.mobs.pal, { x: p.x, y: p.y + 0.2, z: p.z + 1 }); this.factory.update(0.001);
+    for (const [type, x, y0, z, d] of D.fixed) { if ([...w.entities.values()].some(e => e.type === type && (y0 ? e.x === x && e.z === z && e.y === y0 : 1))) continue; let y = y0 || w.top(x, z) + 1; this.addMachine(type, x, y, z, d).fixed = true; }
+    this.sign = [...w.entities.values()].find(e => e.type === 'signpost'); this.columns = []; this.ropes = []; this.flick = null; w.wind = 1;
+  }
+  packRegion() { const w = this.world; return { gen: w.gen, seed: w.seed, edits: [...w.edits], machines: [...w.entities.values()].map(({ mat, light, ...e }) => packMachine(e)), growing: this.growing, left: Math.round(this.time) }; }
+  // 길목을 지나 다른 지역으로 간다. 떠나 있던 만큼 그곳의 공장은 돌아가 있다
+  travel(to, progress) {
+    if (to === this.region || !REGIONS[to] || this.player.dead) return null; this.away[this.region] = this.packRegion(); const part = this.away[to]; delete this.away[to]; this.region = to; this.mobs.clear(); this.build(part, progress);
+    const p = this.player, s = this.sign, D = [[1, 0], [-1, 0], [0, 0], [0, 0], [0, 1], [0, -1]][s.d], x = s.x + D[0] * 2, z = s.z + D[1] * 2; Object.assign(p, { x: x + 0.5, z: z + 0.5, y: this.world.top(x, z) + 1.01, vx: 0, vy: 0, vz: 0, ride: null, yaw: Math.atan2(D[0], D[1]) || 0, pitch: 0 }); this.ray = null;
+    this.mobs.init(); if (this.flags.pal) Object.assign(this.mobs.pal, { x: p.x, y: p.y + 0.2, z: p.z + 1 }); this.factory.update(0.001); if (!flickering(this) && (this.clock > 0.75 || this.clock < 0.27)) this.clock = 0.3;
+    const got = part ? catchUp(this, Math.min(600, this.time - part.left)) : null; this.emit('travel', { k: to }); this.emit('region', { to }); this.toast(REGIONS[to].name, 'done'); if (got?.made > 0 || got?.coin > 0) this.toast(`떠나 있는 동안 기계가 물건 ${got.made}개를 만들었다${got.coin ? `. 동전 ${got.coin}닢을 벌었다` : ''}`); this.save(); return got;
   }
   save() {
     const p = this.player, w = this.world; if (!w || p.dead) return false;
-    const data = { v: 1, gen: w.gen, seed: w.seed, edits: [...w.edits], machines: [...w.entities.values()].map(({ mat, light, ...e }) => packMachine(e)), slots: this.inv.slots, equip: this.inv.equip, sel: this.inv.sel, clock: this.clock, qi: this.qi, prog: this.prog, flags: this.flags, growing: this.growing, done: this.done, stats: this.stats, order: this.order, tally: this.tally, time: Math.round(this.time),
+    const data = { v: 1, region: this.region, away: this.away, ...this.packRegion(), slots: this.inv.slots, equip: this.inv.equip, sel: this.inv.sel, clock: this.clock, qi: this.qi, prog: this.prog, flags: this.flags, done: this.done, stats: this.stats, order: this.order, tally: this.tally, time: Math.round(this.time),
       player: { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, level: p.level, xp: p.xp, points: p.points, stats: p.stats, hp: p.hp, st: p.st, coin: p.coin, ammo: p.ammo } };
     try { localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch { if (!this.warned) { this.warned = 1; this.toast('이 화면에서는 진행이 저장되지 않습니다', 'bad'); } return false; }
   }
@@ -118,7 +138,7 @@ export class Game {
     const up = BLOCKS[w.get(x, y + 1, z)]; if (up.kind === 'cross') { if (up.drop && !up.regrow) this.drop(up.drop, 1, x + 0.5, y + 1.2, z + 0.5); w.set(x, y + 1, z, 0); } if (ok) this.gainXp(b.tier ? 1 : 0);
   }
   breakMachine(e, ruined = false) {
-    if (!e) return; for (const [k, n] of Object.entries(contents(e))) this.drop(k, n, e.x + 0.5, e.y + 0.6, e.z + 0.5, 0.2); this.world.removeEntity(e); sfx('machine', this.dist(e)); this.particles.burst(e.x + 0.5, e.y + 0.5, e.z + 0.5, 14, ['#a8784a', '#d9a546', '#565e65'], 3.5);
+    if (!e) return; if (e.fixed && MACHINES[e.type].fixed || e.fixed && e.type === 'mast') { if (!ruined) this.toast('땅에 단단히 박혀 있다'); return; } for (const [k, n] of Object.entries(contents(e))) this.drop(k, n, e.x + 0.5, e.y + 0.6, e.z + 0.5, 0.2); this.world.removeEntity(e); sfx('machine', this.dist(e)); this.particles.burst(e.x + 0.5, e.y + 0.5, e.z + 0.5, 14, ['#a8784a', '#d9a546', '#565e65'], 3.5);
     this.drop(e.type, 1, e.x + 0.5, e.y + 0.5, e.z + 0.5, 0.2); if (ruined) this.toast(`헛돌이가 ${MACHINES[e.type].name}을(를) 떼어 냈습니다!`, 'bad');
   }
   // ---- 오른쪽 단추: 쓰기와 놓기
@@ -128,8 +148,9 @@ export class Game {
     if (hit && fresh) {
       const e = hit.id === B.entity ? this.world.entity(hit.x, hit.y, hit.z) : null;
       if (e && !sneak) {
-        if (it?.key === 'wrench') return this.turn(e);
-        if (e.type === 'crank') { this.swing = 1; sfx('machine'); e.wind = Math.min(20, (e.wind || 0) + 6); return; }
+        if (it?.key === 'wrench' && !e.fixed) return this.turn(e);
+        if (e.type === 'mast') return ride(this, e);
+        if (e.type === 'crank' || e.type === 'winch') { this.swing = 1; sfx('machine'); e.wind = Math.min(20, (e.wind || 0) + 6); return; }
         if (HAS_UI[e.type]) { this.emit('open', { e }); return; }
         if ((e.type === 'belt' || e.type === 'splitter') && it && !it.machine && !it.bound) { if (accept(this.factory.ctx, e, it.key, e.d)) { this.inv.take(this.inv.sel, 1); this.swing = 1; sfx('place'); this.emit('inv', {}); } return; }
       }
@@ -140,7 +161,7 @@ export class Game {
     if (it?.food && fresh) this.eat(it); else if (it?.equip && fresh) this.wear(this.inv.sel);
   }
   turn(e) {
-    if (MACHINES[e.type].place === 'axis') { e.axis = (e.axis + 1) % 3; e.d = e.axis * 2; } else { const c = e.type === 'drill' ? [0, 4, 1, 5, 3] : [0, 4, 1, 5]; e.d = c[(c.indexOf(e.d) + 1) % c.length]; }
+    if (MACHINES[e.type].place === 'axis') { e.axis = (e.axis + 1) % 3; e.d = e.axis * 2; } else { const c = e.type === 'drill' ? [0, 4, 1, 5, 3] : e.type === 'fan' ? [2, 0, 4, 1, 5, 3] : [0, 4, 1, 5]; e.d = c[(c.indexOf(e.d) + 1) % c.length]; }
     this.world.version++; this.swing = 1; sfx('ring'); this.particles.burst(e.x + 0.5, e.y + 0.9, e.z + 0.5, 5, ['#ffd35c'], 2, { glow: 1 });
   }
   // 놓일 자리와 방향 계산 (미리보기와 실제 놓기가 같이 쓴다)
@@ -150,7 +171,7 @@ export class Game {
     if (it.machine) {
       const near = this.world.entity(hit.x, hit.y, hit.z);
       if (MACHINES[it.machine].place === 'axis') { let a = near && near.axis !== undefined ? near.axis : near && isKinetic(near.type) ? hit.d >> 1 : hit.d < 2 || hit.d > 3 ? hit.d >> 1 : flat >> 1; d = ((a + this.rot) % 3) * 2; }
-      else { const c = [0, 4, 1, 5]; d = c[(c.indexOf(near?.type === 'belt' && it.machine === 'belt' && hit.d >> 1 === near.d >> 1 ? near.d : flat) + this.rot) % 4]; if (it.machine === 'drill' && v.y < -0.85) d = 3; }
+      else { const c = [0, 4, 1, 5]; d = c[(c.indexOf(near?.type === 'belt' && it.machine === 'belt' && hit.d >> 1 === near.d >> 1 ? near.d : flat) + this.rot) % 4]; if (it.machine === 'drill' && v.y < -0.85) d = 3; if (it.machine === 'fan' && !this.rot) d = v.y < -0.55 ? 2 : v.y > 0.7 ? 3 : d; }
     }
     let ok = !cur.solid && (cur.kind !== 'water' || true); if (it.block && BLOCKS[it.block].kind === 'cross' && (!SOLID[this.world.get(x, y - 1, z)] || cur.kind === 'water')) ok = false;
     if (ok && (it.machine || BLOCKS[it.block].solid)) { const P = this.player, t = it.machine === 'belt' ? 0.5 : 1, over = q => q.x + q.r > x && q.x - q.r < x + 1 && q.z + q.r > z && q.z - q.r < z + 1 && q.y < y + t - 0.01 && q.y + q.h > y; if (over(P) || this.mobs.list.some(m => !m.dead && over(m)) || this.mobs.npcs.some(over)) ok = false; }
@@ -177,12 +198,17 @@ export class Game {
   talk(n) { sfx('click'); const q = this.quest, extra = q?.talk?.[n.id]; if (extra && !this.flags['heard' + extra]) { this.flags['heard' + extra] = 1; this.scene_(extra, () => this.emit('talk', { k: n.id })); return; } const first = q?.goals.some((g, i) => g.ev === 'talk' && g.k === n.id && this.prog[i] < 1); if (first) { this.emit('talk', { k: n.id }); return; } this.emit('npc', { n, line: n.idle[(Math.random() * n.idle.length) | 0] }); }
   pal() { sfx('click'); if (!this.flags.pal) { if (this.quest?.id !== 'find') { this.toast('…딸깍. 돌 밑에서 소리가 난다.'); return; } this.flags.pal = 1; sfx('ring'); this.emit('find', { k: 'pal' }); return; } const h = this.quest && HINTS[this.quest.id]; this.emit('bark', { who: '딸깍', t: h || '아무것도 안 하고 계십니다. 잘하고 계십니다.' }); }
   get guides() { const g = this.quest?.guide; return this.done || !g ? [] : g.filter(([, x, y, z]) => !this.world.entity(x, y, z)); }
-  bark(key, every) { if (!this.flags.pal || (this.barkT[key] || -1e9) > this.time - every) return; this.barkT[key] = this.time; const l = BARKS[key]?.filter(b => b[0] === '딸깍'); if (l?.length) { const b = l[(Math.random() * l.length) | 0]; this.emit('bark', { who: b[0], t: b[1] }); } }
-  sayBoss(t) { this.emit('bark', { who: '물레치기', t }); }
+  bark(key, every) { if (!this.flags.pal || (this.barkT[key] || -1e9) > this.time - every) return; this.barkT[key] = this.time; const l = BARKS[key]?.filter(b => b[0] === '딸깍' || (b[0] === '나래' && this.flags.narae && this.region === 'baram')); if (l?.length) { const b = l[(Math.random() * l.length) | 0]; this.emit('bark', { who: b[0], t: b[1] }); } }
+  sayBoss(t, who = '물레치기') { this.emit('bark', { who, t }); }
   altar() {
-    if (this.mobs.list.some(m => m.t.boss && !m.dead)) return; if (this.quest?.id !== 'boss' && !this.done) { this.toast('열쇠 구멍이 있다. 아직은 때가 아니다.'); return; }
+    if (this.mobs.list.some(m => m.t.boss && !m.dead)) return; const r = this.places.ruin;
+    if (this.region === 'baram') {
+      if (this.quest?.id !== 'sail') { this.toast(this.flags.baram ? '덮개가 고르게 숨 쉰다. 고칠 것이 없다.' : '바람길이 아직 막혀 있다.'); return; }
+      sfx('ring'); this.shake = 0.6; const go = () => { this.mobs.spawnAt('sail', r.x - 6, r.z, r.y + 7); this.emit('wake', { k: 'sail' }); }; if (this.flags.metSail) go(); else { this.flags.metSail = 1; this.scene_('S15a', go); } return;
+    }
+    if (this.quest?.id !== 'boss' && this.qi <= QUESTS.findIndex(q => q.id === 'boss')) { this.toast('열쇠 구멍이 있다. 아직은 때가 아니다.'); return; }
     if (!this.flags.key) { if (!this.inv.remove('winding_key', 1)) { this.toast('감개 열쇠가 필요합니다'); return; } this.flags.key = 1; this.emit('inv', {}); }
-    const r = PLACES.ruin; sfx('ring'); this.shake = 0.8; const go = () => { this.mobs.spawnAt('boss', r.x - 7, r.z, r.y + 1); sfx('boom'); this.emit('wake', { k: 'boss' }); }; if (this.flags.met) go(); else { this.flags.met = 1; this.scene_('S09a', go); }
+    sfx('ring'); this.shake = 0.8; const go = () => { this.mobs.spawnAt('boss', r.x - 7, r.z, r.y + 1); sfx('boom'); this.emit('wake', { k: 'boss' }); }; if (this.flags.met) go(); else { this.flags.met = 1; this.scene_('S09a', go); }
   }
   // 콩이가 전해 주는 마을 부탁: 물건을 모아 주면 동전과 경험치
   newOrder() { const lv = this.player.level, pool = [['flour', 24, 6], ['bread', 6, 12], ['copper_ingot', 14, 7], ['copper_plate', 12, 10], ['planks', 40, 1.5], ['cooked_meat', 6, 9], ['sunstone', 16, 4], ...(lv > 4 ? [['iron_plate', 12, 13], ['brass_ingot', 10, 16], ['glass', 12, 5]] : []), ...(lv > 6 ? [['brass_plate', 10, 22], ['precision', 2, 85]] : [])], who = ['배막동 할아버지가', '구월 할머니가', '강 건너 아주머니가', '빵집에서', '버들둑 사람들이'], [k, n, c] = pool[(Math.random() * pool.length) | 0]; this.order = { k, n, coin: Math.round(n * c * 1.3), xp: Math.round(30 + n * c * 0.5), who: who[(Math.random() * who.length) | 0] }; }
@@ -207,33 +233,41 @@ export class Game {
     let on = 0, tu = 0; for (const e of this.world.entities.values()) if (e.rpm && e.type === 'turret') { on++; tu++; } else if (e.rpm && e.type !== 'shaft' && e.type !== 'cog' && e.type !== 'big_cog' && e.type !== 'gearbox') on++; for (const g of GOALS) if (g.count) this.goal(g, g.count === 'turret' ? tu : on); if (this.done && this.tallied) { this.tallied = false; this.emit('goal', {}); }
     for (const t of this.world.towers) if (!this.flags['t' + t.x] && Math.hypot(t.x - this.player.x, t.z - this.player.z) < 9) { this.flags['t' + t.x] = 1; this.toast('낡은 탑을 찾았다', 'done'); this.emit('tower', {}); this.gainXp(40); this.mobs.spawnAt('rustbug', t.x, t.z, t.y); this.mobs.spawnAt('rustbug', t.x, t.z + 1, t.y); }
     const q = this.quest; if (!q || this.done) return; let ch = false; const set = (i, v) => { if (v !== this.prog[i]) { this.prog[i] = v; ch = true; } };
-    q.goals.forEach((g, i) => { if (g.have && this.prog[i] < g.n) set(i, Math.min(g.n, this.inv.count(g.have))); else if ((g.ev === 'powered' || g.ev === 'running') && this.prog[i] < 1) { for (const e of this.world.entities.values()) if (e.type === g.k && e.rpm) set(i, 1); } else if (g.ev === 'reach' && this.prog[i] < 1) { const a = placePos(g.k); if (Math.hypot(a.x - this.player.x, a.z - this.player.z) < 13) set(i, 1); } });
+    if ((q.region || 'mul') === this.region) q.goals.forEach((g, i) => { if (g.have && this.prog[i] < g.n) set(i, Math.min(g.n, this.inv.count(g.have))); else if (g.on && this.prog[i] < g.n) { let n = 0; for (const e of this.world.entities.values()) if (e.type === g.on && e.rpm) n++; if (n > this.prog[i]) set(i, Math.min(g.n, n)); } else if (g.ev === 'unlock' && this.flags.unlock) set(i, 1); else if ((g.ev === 'powered' || g.ev === 'running') && this.prog[i] < 1) { for (const e of this.world.entities.values()) if (e.type === g.k && e.rpm) set(i, 1); } else if (g.ev === 'reach' && this.prog[i] < 1) { const a = this.place_(g.k); if (a && Math.hypot(a.x - this.player.x, a.z - this.player.z) < (a.near || 13) && (!a.y || Math.abs(a.y - this.player.y) < 7)) set(i, 1); } });
     if (ch) this.emit('quest', {}); if (!this.busyTalk && q.goals.every((g, i) => this.prog[i] >= g.n)) this.finish(q);
   }
   finish(q) {
     this.busyTalk = true; const next = () => {
-      this.busyTalk = false; sfx('quest'); this.gainXp(q.xp || 0); if (q.coin) this.addCoin(q.coin); for (const k in q.item || {}) this.give(k, q.item[k]); this.emit('questdone', { q }); this.qi++; this.prog = this.quest ? this.quest.goals.map(() => 0) : [];
-      if (!this.quest) { this.done = true; this.emit('quest', {}); this.emit('ending', {}); this.save(); return; } this.emit('quest', {}); this.begin();
-    }; if (q.end) this.scene_(q.end, next); else this.say(q.done, next);
+      this.busyTalk = false; sfx('quest'); this.gainXp(q.xp || 0); if (q.coin) this.addCoin(q.coin); for (const k in q.item || {}) this.give(k, q.item[k]); for (const k of q.flag || []) this.flags[k] = 1; this.emit('questdone', { q }); this.qi++; this.prog = this.quest ? this.quest.goals.map(() => 0) : [];
+      if (!this.quest) this.done = true; this.emit('quest', {}); if (q.act) this.emit('ending', { act: q.act }); if (this.done) this.save(); else this.begin();
+    }, end = typeof q.end === 'function' ? q.end(this) : q.end; if (end) this.scene_(end, next); else this.say(q.done, next);
   }
   begin() { const q = this.quest; if (!q) return; this.busyTalk = true; for (const k in q.give || {}) this.give(k, q.give[k]); const go = () => { this.busyTalk = false; if (q.dusk && (this.sky.night < 0.6 || this.clock < 0.3)) { this.clock = 0.755; this.toast('해가 진다. 강 건너에 붉은 불빛이 보인다', 'bad'); } this.save(); }; if (q.scene) { this.scene_(q.scene, () => this.say(q.say, go)); } else this.say(q.say, go); }
 
-  respawn() { const p = this.player, s = PLACES.spawn, lost = Math.floor(p.coin * 0.1); p.coin -= lost; Object.assign(p, { x: s.x + 0.5, z: s.z + 0.5, y: this.world.top(s.x, s.z) + 1.01, vx: 0, vy: 0, vz: 0, hp: p.maxHp, st: p.maxSt, dead: 0, inv: 3 }); this.toast(lost ? `물레골에서 눈을 떴다. 동전 ${lost}닢을 잃었다` : '물레골에서 눈을 떴다'); this.emit('inv', {}); }
-  rest() { if (this.mobs.nearest(this.player.x, this.player.y, this.player.z, 18)) { this.toast('가까이에 적이 있어 쉴 수 없습니다'); return false; } this.clock = this.clock > 0.3 && this.clock < 0.72 ? 0.76 : 0.3; this.player.hp = this.player.maxHp; if (this.clock === 0.3) this.bark('아침', 0); return true; }
+  respawn() { const p = this.player, s = this.places.spawn, name = REGIONS[this.region].name, lost = Math.floor(p.coin * 0.1); p.coin -= lost; Object.assign(p, { x: s.x + 0.5, z: s.z + 0.5, y: this.world.top(s.x, s.z) + 1.01, vx: 0, vy: 0, vz: 0, hp: p.maxHp, st: p.maxSt, dead: 0, inv: 3, ride: null }); this.toast(lost ? `${name}에서 눈을 떴다. 동전 ${lost}닢을 잃었다` : `${name}에서 눈을 떴다`); this.emit('inv', {}); }
+  rest() { if (this.mobs.nearest(this.player.x, this.player.y, this.player.z, 18)) { this.toast('가까이에 적이 있어 쉴 수 없습니다'); return false; } if (flickering(this)) { this.player.hp = this.player.maxHp; this.toast('낮밤이 제멋대로라 눈만 붙였다. 체력이 돌아왔다'); return true; } this.clock = this.clock > 0.3 && this.clock < 0.72 ? 0.76 : 0.3; this.player.hp = this.player.maxHp; if (this.clock === 0.3) this.bark('아침', 0); return true; }
 
   update(dt, input) {
-    this.input = input; this.time += dt; this.clock = (this.clock + dt / DAY) % 1; this.cool -= dt; this.swing = Math.max(0, this.swing - dt * 4.2); this.shake = Math.max(0, this.shake - dt * 1.6); this.factory.bonus = 1 + this.player.stats.frame * 0.04;
+    this.input = input; this.time += dt; if (this.fresh) { this.fresh = false; this.emit('quest', {}); this.begin(); } if (flickering(this)) flicker(this, dt); else { this.world.wind = 1; this.clock = (this.clock + dt / DAY) % 1; } this.cool -= dt; this.swing = Math.max(0, this.swing - dt * 4.2); this.shake = Math.max(0, this.shake - dt * 1.6); this.factory.bonus = 1 + this.player.stats.frame * 0.04;
     const p = this.player, was = this.night; this.night = this.sky.night > 0.6; if (was && !this.night) this.bark('아침', 60); mood.night = this.sky.night; mood.boss = this.mobs.list.some(m => m.t.boss && !m.dead);
-    p.update(dt, input); if (input.fire) this.primary(dt, input.fireNew); else this.mining = null; if (input.useNew) this.secondary(true); else if (input.use && (this.useT = (this.useT || 0) - dt) <= 0) { this.useT = 0.22; const it = this.inv.item; if (it?.block || it?.machine === 'belt' || it?.machine === 'shaft') { const { hit } = this.target(5); if (hit && hit.id !== B.altar) this.place(hit, it); } } if (input.useNew) this.useT = 0.4;
+    this.air(dt); if (p.ride) rideStep(this, dt); else p.update(dt, input); if (input.fire) this.primary(dt, input.fireNew); else this.mining = null; if (input.useNew) this.secondary(true); else if (input.use && (this.useT = (this.useT || 0) - dt) <= 0) { this.useT = 0.22; const it = this.inv.item; if (it?.block || it?.machine === 'belt' || it?.machine === 'shaft') { const { hit } = this.target(5); if (hit && hit.id !== B.altar) this.place(hit, it); } } if (input.useNew) this.useT = 0.4;
     this.factory.update(dt); this.mobs.update(dt); this.updateDrops(dt);
     for (const g of this.growing) g.t -= dt; if (this.growing.some(g => g.t <= 0)) this.growing = this.growing.filter(g => { if (g.t > 0) return true; if (this.world.get(g.x, g.y, g.z) === B.sprout) this.world.set(g.x, g.y, g.z, g.id); return false; });
-    if ((this.pt = (this.pt || 0) - dt) <= 0) { this.pt = 0.4; this.poll(); this.idle(); } if ((this.st_ = (this.st_ ?? 20) - dt) <= 0) { this.st_ = 20; this.save(); }
+    if ((this.pt = (this.pt || 0) - dt) <= 0) { this.pt = 0.4; this.poll(); this.idle(); this.steady(); } if ((this.st_ = (this.st_ ?? 20) - dt) <= 0) { this.st_ = 20; this.save(); }
     this.puffs(dt);
   }
+  air(dt) {
+    const p = this.player; if ((this.airT = (this.airT || 0) - dt) <= 0) { this.airT = 0.3; this.columns = airColumns(this); this.ropes = ropeLinks(this); } p.lifted = false; if (!this.columns.length) return;
+    if (!p.dead && !p.ride) p.lifted = blow(this.columns, p, dt); for (const m of this.mobs.list) if (!m.t.boss) blow(this.columns, m, dt, m.t.fly ? 0.3 : 1); for (const d of this.drops) blow(this.columns, d, dt, 0.7); streaks(this, dt);
+  }
+  // 바람이 멎은 동안에도 등이 꺼지지 않는지 본다
+  steady() { if (this.world.wind || !flickering(this)) { this.lit = 0; return; } let n = 0; for (const e of this.world.entities.values()) if (e.type === 'spinlamp' && e.rpm) n++; this.lit = n >= 3 ? (this.lit || 0) + 0.4 : 0; if (this.lit > 18) { this.lit = 0; this.emit('steady', {}); } }
   idle() { // 딸깍이 상황을 보고 한마디
     const p = this.player, nets = this.factory.nets; if (nets.some(n => n.over)) this.bark('힘부족', 150); if (nets.some(n => n.jam)) this.bark('톱니헛돎', 150); const on = [...this.world.entities.values()].some(e => e.type === 'waterwheel' && e.rpm); if (on && !this.wheelOn) this.bark('물레완성', 300); this.wheelOn = on;
     if (p.y > 44) this.bark('높은곳', 400); if (p.moving || this.mining) this.still = 0; else if ((this.still = (this.still || 0) + 0.4) > 45) this.bark('오래가만히', 200); if (p.wet && this.still < 1) this.bark('물가', 400);
   }
+  // 자물쇠 상자: 톱니를 작은 것부터 큰 순서로 누른다
+  unlock() { this.flags.unlock = 1; sfx('ring'); this.toast('찰칵. 상자가 열렸다', 'done'); this.emit('unlock', {}); }
   puffs(dt) { const p = this.player; for (const e of this.world.entities.values()) { if (Math.abs(e.x - p.x) > 28 || Math.abs(e.z - p.z) > 28) continue; if (e.type === 'furnace' && e.burn > 0 && e.busy && Math.random() < dt * 5) this.particles.add(e.x + 0.3, e.y + 1.35, e.z + 0.5, { vy: 0.8, g: -0.2, col: '#6f6a66', size: 0.1, grow: 0.25, life: 1.4 }); else if (e.type === 'steam_engine' && e.burn > 0 && Math.random() < dt * 7) this.particles.steam(e.x + 0.3, e.y + 1.4, e.z + 0.5, 1.4); else if (e.busy && e.type === 'drill' && Math.random() < dt * 8) { const [a, b, c] = DIR[e.d]; this.particles.burst(e.x + 0.5 + a * 0.6, e.y + 0.5 + b * 0.6, e.z + 0.5 + c * 0.6, 1, this.colors(BLOCKS[this.world.get(e.x + a, e.y + b, e.z + c)]), 2); } else if (e.busy && e.type === 'millstone' && Math.random() < dt * 3) this.particles.add(e.x + 0.5 + (Math.random() - 0.5) * 0.8, e.y + 0.55, e.z + 0.5 + (Math.random() - 0.5) * 0.8, { col: '#f3ead6', g: 2, vy: 0.6, size: 0.06 }); else if (e.net?.over && isKinetic(e.type) && Math.random() < dt * 0.6) this.particles.steam(e.x + 0.5, e.y + 1, e.z + 0.5); } }
 }
 export { hits };

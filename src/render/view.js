@@ -12,6 +12,8 @@ export const lightVec = (world, x, y, z, out) => { const l = world.lightAt(x, y,
 const glb = {};
 // GLB 재질을 블록 빛을 받는 재질로 바꾼다. 색, 그림, 정점 색은 그대로 쓴다.
 const relit = (mode, s, geo) => lit(mode, { color: s.color?.clone().multiplyScalar(s.userData?.boost || 1), map: s.map || null, vertexColors: !!geo.attributes.color, side: s.side, transparent: s.transparent, opacity: s.opacity, alphaTest: s.alphaTest, emissive: s.emissive?.clone(), emissiveMap: s.emissiveMap || null, emissiveIntensity: s.emissiveIntensity ?? 1 }, { plain: !!s.map });
+// 조각을 자기 자리를 중심으로 돌린다
+const pivot = (node, axis, k) => { const c = node.getWorldPosition(new THREE.Vector3()), off = Math.hypot(axis === 'x' ? 0 : c.x, c.y, axis === 'x' ? c.z : 0) > 0.005, back = new THREE.Matrix4(); if (axis === 'x') c.x = 0; else c.z = 0; back.makeTranslation(-c.x, -c.y, -c.z); return (e, t, m) => { axis === 'x' ? m.makeRotationX(e.angle * k) : m.makeRotationZ(e.angle * k); if (off) { m.setPosition(c.x, c.y, c.z); m.multiply(back); } }; };
 export async function loadModels(set = 'hi', progress = () => {}) {
   const entries = MODEL_FILES.map(k => [k, `assets/models/${set}/${k}.glb`]); let done = 0; if (!entries.length) return;
   const { GLTFLoader, cloneSkinned } = await import('../../vendor/gltf.min.js'), L = new GLTFLoader(), bitmap = globalThis.createImageBitmap; globalThis.createImageBitmap = undefined; // blob: 주소를 fetch 하지 못하는 화면에서도 그림을 읽게 한다
@@ -20,7 +22,7 @@ export async function loadModels(set = 'hi', progress = () => {}) {
       const f = await L.loadAsync(url); glb[k] = { ...f, clone: () => cloneSkinned(f.scene) };
       if (MACHINE_MODELS[k]) { // 노드 이름: spin_ 은 X축으로 돌고, part숫자_ 는 임시 도형의 같은 번호 조각처럼 움직이고, 나머지는 고정된다
         f.scene.updateMatrixWorld(true); const parts = [], old = MACHINE_MODELS[k], mats = new Map();
-        f.scene.traverse(o => { if (!o.isMesh) return; let a = null; for (let p = o; p; p = p.parent) { const n = /^part(\d+)_/.exec(p.name); if (n) { a = old[n[1]]?.a || null; break; } if (p.name.startsWith('spin_')) { a = (e, t, m) => m.makeRotationX(e.angle); break; } }
+        f.scene.traverse(o => { if (!o.isMesh) return; let a = null; for (let p = o; p; p = p.parent) { const n = /^part(\d+)_/.exec(p.name); if (n) { a = k === 'mast' ? pivot(p, 'z', 2) : old[n[1]]?.a || null; break; } if (p.name.startsWith('spin_')) { a = pivot(p, 'x', { fan: 6, winch: 3 }[k] || 1); break; } }
           if (!mats.has(o.material)) mats.set(o.material, { mat: relit('inst', o.material, o.geometry), flat: new THREE.MeshLambertMaterial({ color: o.material.color.clone().multiplyScalar(o.material.userData.boost || 1), map: o.material.map, vertexColors: !!o.geometry.attributes.color }) }); // flat: 아이콘과 손에 든 모습
           parts.push({ geo: o.geometry.clone().applyMatrix4(o.matrixWorld), ...mats.get(o.material), a }); });
         if (parts.length) MACHINE_MODELS[k] = parts;
@@ -60,7 +62,23 @@ export class MachineView {
     }
     this.fresh = false;
   }
-  dispose(e) { delete e.mat; }
+  swap(world) { this.world = world; this.version = -1; this.t = 0; }
+}
+// 줄기둥 사이에 걸린 줄, 하늘의 찢어진 밤덮개, 접는 연
+export class Extras {
+  constructor(scene) {
+    this.rope = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.05, 0.05), new THREE.MeshLambertMaterial({ color: '#e9dcc0' }), 1200); this.rope.count = 0; this.rope.frustumCulled = false; scene.add(this.rope); this.key = '';
+    const tone = ['#2c3a63', '#33436f', '#3a4b7a'], g = new THREE.PlaneGeometry(1, 1, 24, 14).toNonIndexed(), n = g.attributes.position.count, c = new Float32Array(n * 3), k = new THREE.Color(); for (let i = 0; i < n; i++) { if (i % 6 === 0) k.set(tone[(i / 6 * 7) % 3 | 0]); c.set([k.r, k.g, k.b], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); this.src = g.attributes.position.array.slice(); this.side = Array.from({ length: n }, (_, i) => { const t = i - i % 3; return Math.sign(this.src[t * 3] + this.src[t * 3 + 3] + this.src[t * 3 + 6]); });
+    this.cover = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: '#1a2340', fog: false })); this.cover.visible = false; this.cover.frustumCulled = false; scene.add(this.cover);
+    const w = new THREE.BufferGeometry(), v = [], q = []; const tri = (a, b, d, h) => { k.set(h); for (const p of [a, b, d]) { v.push(...p); q.push(k.r, k.g, k.b); } }; for (const s of [-1, 1]) { tri([0, 0.18, 0.5], [s * 1.25, 0, -0.1], [0, 0.18, -0.45], s > 0 ? '#c4685a' : '#deb96c'); tri([s * 1.25, 0, -0.1], [s * 0.8, 0.02, -0.55], [0, 0.18, -0.45], '#e4dcc6'); } w.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); w.setAttribute('color', new THREE.Float32BufferAttribute(q, 3)); w.computeVertexNormals();
+    this.kite = new THREE.Mesh(w, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: '#333', emissiveIntensity: 0.5 })); this.kite.visible = false; scene.add(this.kite); this.o = new THREE.Object3D(); this.open = 0;
+  }
+  update(game, time, third, dt) {
+    const p = game.player, key = game.ropes.map(([a, b]) => [a.x, a.y, a.z, b.x, b.y, b.z]).join('|'); if (key !== this.key) { this.key = key; let n = 0; for (const [a, b, l] of game.ropes) { const S = Math.min(60, Math.ceil(l)), at = i => { const k = i / S; return new THREE.Vector3(a.x + (b.x - a.x) * k + 0.5, a.y + (b.y - a.y) * k + 2.4 - Math.sin(k * Math.PI) * Math.min(3, l * 0.06), a.z + (b.z - a.z) * k + 0.5); }; for (let i = 0; i < S && n < 1200; i++) { const u = at(i), v = at(i + 1), d = v.clone().sub(u); this.o.position.copy(u).add(v).multiplyScalar(0.5); this.o.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), d.clone().normalize()); this.o.scale.set(d.length() * 1.02, 1, 1); this.o.updateMatrix(); this.rope.setMatrixAt(n++, this.o.matrix); } } this.rope.count = n; this.rope.instanceMatrix.needsUpdate = true; }
+    const near = game.region === 'baram' && !game.flags.baram; this.cover.visible = near; if (near) { // 감개터 북쪽 하늘에 늘어진 덮개. 꿰맬수록 구멍이 닫힌다
+      const A = game.places.ruin, a = this.cover.geometry.attributes.position, tear = 1 - (game.mend || 0); for (let i = 0; i < a.count; i++) { const x = this.src[i * 3], y = this.src[i * 3 + 1], open = Math.max(0, 1 - Math.abs(x) / 0.2) * tear * (y < 0.32 ? 1 : 0), px = x * 46 + this.side[i] * open * 4.5, py = y * 26 + Math.sin(time * 1.6 + x * 9) * 0.25; a.setXYZ(i, px, py, Math.sin(time * 1.3 + x * 11 + y * 5) * (0.5 + open) + Math.abs(x) * 9 - (y + 0.5) ** 2 * 6); } a.needsUpdate = true; if (!((this.n = (this.n || 0) + 1) % 12)) this.cover.geometry.computeVertexNormals(); this.cover.position.set(A.x, A.y + 14, A.z - 13); }
+    this.open += ((p.glide ? 1 : 0) - this.open) * Math.min(1, dt * 10); this.kite.visible = this.open > 0.05; if (this.kite.visible) { const f = third ? 0.05 : 0.75; this.kite.position.set(p.x + Math.sin(p.yaw) * f, p.y + (third ? 2.15 : 2.35), p.z + Math.cos(p.yaw) * f); this.kite.rotation.set(-0.12 + Math.sin(time * 5) * 0.03, p.yaw, Math.sin(time * 2.2) * 0.07, 'YXZ'); this.kite.scale.set(this.open * 1.25, 1.2, 1.2); }
+  }
 }
 // 벨트 위 물건과 바닥에 떨어진 물건: 카메라를 보는 아이콘
 export class ItemView {
@@ -92,7 +110,7 @@ export class ItemView {
 // ---- 캐릭터 인형
 export class Puppet {
   constructor(scene, kind, scale = 1) {
-    this.kind = kind; this.root = new THREE.Group(); this.root.scale.setScalar(scale); scene.add(this.root); this.scene = scene; this.walk = 0; this.swing = 0; this.h = CHARACTERS[kind].h * scale;
+    this.kind = kind; this.root = new THREE.Group(); this.root.scale.setScalar(scale); scene.add(this.root); this.scene = scene; this.walk = 0; this.swing = 0; this.flies = kind === 'sailor' || kind === 'sail'; this.h = CHARACTERS[kind].h * scale;
     if (glb[kind]) { this.model = glb[kind].clone(); this.root.add(this.model); this.mixer = new THREE.AnimationMixer(this.model); this.clips = Object.fromEntries(glb[kind].animations.map(c => [c.name.toLowerCase(), this.mixer.clipAction(c)])); this.mats = []; this.model.traverse(o => { if (!o.isMesh) return; o.castShadow = true; if (o.isSkinnedMesh) o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, CHARACTERS[kind].h / 2, 0), CHARACTERS[kind].h * 1.3); o.material = relit('uni', o.material, o.geometry); this.mats.push(o.material); }); const M = this.mats; this.mat = { userData: { light: { value: new THREE.Vector3(1, 0, 1) }, flash: { value: 0 } }, dispose: () => M.forEach(m => m.dispose()) }; for (const m of M) m.userData.light.value = this.mat.userData.light.value; for (const n of ['attack', 'swing', 'gnaw', 'slam', 'sweep', 'hit', 'wind_down', 'scatter', 'click', 'sit', 'jump']) if (this.clips[n]) { this.clips[n].setLoop(THREE.LoopOnce); this.clips[n].clampWhenFinished = true; } this.parts = {}; this.gear = [0, 1, 2].map(i => this.model.getObjectByName('gear' + i)).filter(Boolean).map(b => ({ b, q: null })); this.hold = 0; return; }
     this.mat = lit('uni', { vertexColors: true }); this.parts = {};
     for (const [n, p] of Object.entries(CHARACTERS[kind].parts)) { p.geo ??= p.g.geo(); const m = new THREE.Mesh(p.geo, this.mat); m.position.set(p.x, p.y, p.z); m.castShadow = true; this.root.add(m); this.parts[n] = m; }
@@ -103,7 +121,7 @@ export class Puppet {
     if (dead && !this.clips?.wind_down && !this.clips?.scatter) { this.root.rotation.x = -Math.min(1, dead * 2.5) * 1.5; this.root.position.y += 0.1; }
     if (this.mixer) {
       const has = (...n) => n.find(k => this.clips[k]); if (attack > 0) this.hold = 0.42; else this.hold -= dt; const again = attack > 0 && attack < (this.wasA || 0) - 0.2; this.wasA = attack;
-      const want = ((dead || kneel) && has('wind_down', 'scatter')) || has({ slam: 'slam', volley: 'sweep', charge: speed > 6 ? 'walk' : 'crank' }[act]) || (this.hold > 0 && has('swing', 'attack', 'gnaw')) || (flash > 0.3 && has('hit')) || (air && has('jump')) || (speed > 5.4 && has('run')) || (speed > 0.3 && has('walk')) || has(act) || has('idle') || Object.keys(this.clips)[0], c = this.clips[want];
+      const want = ((dead || kneel) && has('wind_down', 'scatter')) || (this.kind === 'sail' && act === 'dive' && has('dive')) || (this.flies && !(this.hold > 0) && !(flash > 0.3) && has('fly')) || has({ slam: 'slam', volley: 'sweep', charge: speed > 6 ? 'walk' : 'crank' }[act]) || (this.hold > 0 && has('swing', 'attack', 'gnaw')) || (flash > 0.3 && has('hit')) || (air && has('jump')) || (speed > 5.4 && has('run')) || (speed > 0.3 && has('walk')) || has(act) || has('idle') || Object.keys(this.clips)[0], c = this.clips[want];
       if (c && (c !== this.cur || again)) { if (c !== this.cur) this.cur?.fadeOut(0.12); c.reset().fadeIn(0.12).play(); this.cur = c; }
       if (c) { const D = c.getClip().duration; c.timeScale = want === 'walk' ? Math.max(0.6, speed / (this.h * 0.9)) : want === 'run' ? speed / 5 : /swing|attack|gnaw/.test(want) ? Math.max(1, D / 0.6) : want === 'slam' ? D / 1.2 : /wind_down|scatter/.test(want) && dead ? D / 0.9 : 1; }
       this.mixer.update(dt); this.gear.forEach((g, i) => { if (i < (gears || 0)) { g.q ? g.b.quaternion.copy(g.q) : (g.q = g.b.quaternion.clone()); } }); return; // 멈춘 등 톱니는 그 자세로 굳는다

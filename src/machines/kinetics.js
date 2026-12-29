@@ -4,15 +4,17 @@ import { W, idx, inside } from '../world/world.js';
 import { BLOCKS } from '../data/blocks.js';
 
 const TOOTHED = { cog: 1, big_cog: 1 };
+export const FLY_CAP = 360; // 고름바퀴 하나가 버티는 부하
 export const isKinetic = type => MACHINES[type]?.load !== undefined;
 
 // 기계 e의 d쪽 면이 축과 이어지는가
 export function connects(e, d) {
   switch (e.type) {
-    case 'shaft': case 'cog': case 'big_cog': case 'crank': case 'waterwheel': case 'windmill': return (d >> 1) === e.axis;
+    case 'shaft': case 'cog': case 'big_cog': case 'crank': case 'waterwheel': case 'windmill': case 'flywheel': return (d >> 1) === e.axis;
     case 'gearbox': return true;
     case 'belt': return d !== 2 && d !== 3 && (d >> 1) !== (e.d >> 1);
-    case 'drill': return d !== e.d;
+    case 'drill': case 'fan': return d !== e.d;
+    case 'mast': return d !== 2;
     case 'lift': return d !== e.d;
     case 'steam_engine': return d === e.d || d === (e.d ^ 1);
     default: return isKinetic(e.type);
@@ -27,12 +29,12 @@ export function sourceRpm(world, e) {
   const m = MACHINES[e.type];
   if (e.type === 'crank') return e.wind > 0 ? m.rpm : 0;
   if (e.type === 'waterwheel') return waterNear(world, e) ? m.rpm : 0;
-  if (e.type === 'windmill') return e.y < 24 ? 8 : e.y < 34 ? 16 : 32;
+  if (e.type === 'windmill') return world.wind === 0 ? 0 : e.y < 24 ? 8 : e.y < 34 ? 16 : 32;
   if (e.type === 'steam_engine') return e.burn > 0 ? m.rpm : 0;
   return 0;
 }
 // 도는 가공 기계는 맞닿은 벨트를 앞뒤로도 돌려 준다 (맷돌 앞에 벨트만 놓아도 움직이게)
-const BODY = { lift: 1, millstone: 1, press: 1, assembler: 1, drill: 1, gearbox: 1 };
+const BODY = { lift: 1, millstone: 1, press: 1, assembler: 1, drill: 1, gearbox: 1, fan: 1 };
 const feeds = (m, b, d) => BODY[m.type] && b.type === 'belt' && connects(m, d);
 // 이웃과 회전비. 콜백(이웃, 비율)
 function neighbors(world, e, cb) {
@@ -66,10 +68,12 @@ export function solve(world) {
     });
     let base = 0, cap = 0;
     for (const e of members) if (MACHINES[e.type].source) { const s = sourceRpm(world, e); if (s) { cap += MACHINES[e.type].cap; const v = s / Math.abs(ratio.get(e)); if (v > base) base = v; } }
+    // 바람이 멎으면 고름바퀴에 모아 둔 힘으로 돈다
+    let coast = false; if (!cap) for (const e of members) if (e.type === 'flywheel' && e.charge > 0 && e.keep) { coast = true; cap += FLY_CAP; base = Math.max(base, e.keep / Math.abs(ratio.get(e))); }
     let load = 0;
     for (const e of members) load += MACHINES[e.type].load * Math.abs(base * ratio.get(e)) / 16;
     if (Math.max(...[...ratio.values()].map(Math.abs)) * base > 256) jam = true;
-    const net = { cap, load, jam, over: load > cap && cap > 0, size: members.length, id: nets.length };
+    const net = { cap, load, jam, coast, wheels: members.filter(e => e.type === 'flywheel').length, over: load > cap && cap > 0, size: members.length, id: nets.length };
     nets.push(net);
     for (const e of members) { e.net = net; e.rpm = net.jam || net.over ? 0 : base * ratio.get(e); }
   }

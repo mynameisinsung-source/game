@@ -80,3 +80,9 @@ test('모든 제작법과 드롭이 실제 아이템을 가리킨다', () => {
   for (const t of [MILL, SMELT, PRESS]) for (const k in t) { ok(k); ok(t[k][0]); }
   for (const b of BLOCKS) if (b.drop) ok(b.drop);
 });
+test('바람이 멎으면 고름바퀴가 모아 둔 힘으로 돌리고, 다 쓰면 멈춘다', () => {
+  const { world, put, run } = setup(); put('windmill', 50, 50); const f = put('flywheel', 51, 50), l = put('spinlamp', 52, 50), off = put('windmill', 60, 60), l2 = put('spinlamp', 61, 60);
+  run(25); assert.ok(l.rpm && l.on && l2.on); assert.ok(f.charge > 0.99); assert.ok((world.lightAt(52, 31, 51) & 15) > 10);
+  world.wind = 0; run(40); assert.ok(l.rpm, '고름바퀴가 돌린다'); assert.equal(l2.rpm, 0); assert.equal(off.rpm, 0); assert.ok(!l2.on);
+  run(200); assert.equal(l.rpm, 0); assert.equal(f.charge, 0); world.wind = 1; run(1); assert.ok(l.rpm);
+});

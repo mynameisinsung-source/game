@@ -22,6 +22,17 @@ export const MACHINES = {
   drill: { name: '굴착기', place: 'face', load: 40, desc: '앞의 블록을 캐서 뒤로 내보낸다. 광맥은 마르지 않는다.' },
   assembler: { name: '조립기', place: 'face', load: 56, desc: '고른 물건을 자동으로 조립한다.' },
   turret: { name: '태엽 포탑', place: 'face', load: 32, desc: '회전하는 동안 가까운 적을 쏜다.' },
+  // 2막 바람턱
+  fan: { name: '바람개비', place: 'face', load: 24, desc: '바라보는 쪽으로 바람을 분다. 위로 불면 사람도 떠오른다. 빠를수록 멀리 닿는다.' },
+  flywheel: { name: '고름바퀴', place: 'axis', load: 2, desc: '도는 동안 힘을 모았다가, 바람이 멎으면 그 힘으로 계속 돌린다.' },
+  spinlamp: { name: '돌림등', place: 'face', load: 6, desc: '회전하는 동안 환하게 빛난다. 둘레에는 적이 나타나지 않는다.' },
+  mast: { name: '줄기둥', place: 'face', load: 20, desc: '두 개를 마주 세우고 하나를 돌리면 줄이 걸린다. 건너편을 보고 누르면 타고 간다.' },
+  // 지역에 붙박인 것 (물건으로 얻을 수 없다)
+  bigfan: { name: '옛 바람틀', place: 'face', load: 60, fixed: true, desc: '감개터의 바람길을 여는 큰 바람틀.' },
+  signpost: { name: '길목 이정표', place: 'face', fixed: true, desc: '다른 지역으로 가는 길.' },
+  recorder: { name: '옛 기록통', place: 'face', load: 20, fixed: true, desc: '회전이 들어오면 새겨진 목소리가 나온다.' },
+  lockbox: { name: '태엽 자물쇠 상자', place: 'face', fixed: true, desc: '톱니를 순서대로 눌러야 열린다.' },
+  winch: { name: '덮개 줄 감개', place: 'face', fixed: true, desc: '돌리면 하늘 덮개를 당겨 준다.' },
 };
 // 방향 번호: 0:+x 1:-x 2:+y 3:-y 4:+z 5:-z (d^1 = 반대, d>>1 = 축)
 export const DIR = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];

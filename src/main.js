@@ -4,7 +4,7 @@ import { buildTiles, TILE, TILE_CANVAS } from './render/textures.js';
 import { shared } from './render/materials.js';
 import { Terrain } from './render/terrain.js';
 import { buildIcons, itemMesh } from './render/icons.js';
-import { MachineView, ItemView, Particles, Sky, Puppet, loadModels } from './render/view.js';
+import { MachineView, ItemView, Particles, Sky, Puppet, Extras, loadModels } from './render/view.js';
 import { MACHINE_MODELS, orient, C as COL, Build } from './render/models.js';
 import { Game, readSave, clearSave } from './game/game.js';
 import { MACHINES } from './data/machines.js';
@@ -35,15 +35,22 @@ shared.uTiles.value = await buildTiles(); await loadModels(settings.fine ? 'hi' 
 const sky = new Sky(scene, settings.shadow), particles = new Particles(scene), save = readSave(), game = new Game({ scene, sky, particles }); game.settings = settings;
 const pal = {}; game.palette = b => pal[b.key] ??= (() => { const t = TILE_CANVAS[TILE[b.tiles.side]].getContext('2d').getImageData(0, 0, 32, 32).data, o = []; for (let i = 0; i < 40 && o.length < 5; i++) { const j = ((i * 397) % 1024) * 4; if (t[j + 3] > 100) o.push(`rgb(${t[j]},${t[j + 1]},${t[j + 2]})`); } return o; })();
 game.start(save, r => progress(0.25 + r * 0.3)); progress(0.6); await tick();
-const terrain = new Terrain(scene, game.world), machines = new MachineView(scene, game.world), items = new ItemView(scene), body = new Puppet(scene, 'player'); terrain.radius = settings.view;
+const terrain = new Terrain(scene, game.world), machines = new MachineView(scene, game.world), items = new ItemView(scene), body = new Puppet(scene, 'player'), extras = new Extras(scene); terrain.radius = settings.view;
 for (let left = 1, i = 0; left > 0 && i < 60; i++) { left = terrain.update(game.player.x, game.player.z, 40); progress(Math.min(0.99, 0.62 + i * 0.02)); await tick(); }
 
 // ---- 화면 상태
 let playing = false, busy = false;
 const ui = new UI({
-  settings, input: () => input, touch: () => input.touch, select: i => { game.inv.sel = i; game.rot = 0; game.emit('inv', {}); }, action: a => act(a),
+  settings, go: (to, name) => go(to, name), input: () => input, touch: () => input.touch, select: i => { game.inv.sel = i; game.rot = 0; game.emit('inv', {}); }, action: a => act(a),
   busy: b => { busy = b; document.body.classList.toggle('busy', b); input.active = playing && !b; if (b) document.exitPointerLock?.(); else if (playing) input.lock(); },
 }); ui.attach(game); setVol();
+// 다른 지역으로 가기: 화면을 가리고 새 땅을 만든다
+const fill = async bar => { for (let left = 1, i = 0; left > 0 && i < 60; i++) { left = terrain.update(game.player.x, game.player.z, 40); bar(0.6 + Math.min(0.4, i * 0.03)); await tick(); } };
+let going = false;
+async function go(to, name) {
+  if (going) return; going = true; ui.close(); playing = false; input.active = false; const el = $('trip'), bar = r => { el.querySelector('i').style.width = `${r * 100}%`; }; el.querySelector('b').textContent = name; el.hidden = false; bar(0.05); await new Promise(r => setTimeout(r, 60));
+  try { game.travel(to, r => bar(0.05 + r * 0.5)); terrain.swap(game.world); machines.swap(game.world); ui.drawMapBase(); smoothY = game.player.y; await fill(bar); } finally { el.hidden = true; going = false; playing = true; input.active = !busy; if (!busy) input.lock(); }
+}
 function setVol() { vol.sfx = settings.sfx; vol.music = settings.music; setVolume(); input.sens = settings.sens; }
 $('panel').addEventListener('input', e => { const k = e.target.dataset.set; if (!k) return; settings[k] = e.target.type === 'checkbox' ? e.target.checked : +e.target.value; keep(); setVol(); terrain.radius = settings.view; if (k === 'shadow') { renderer.shadowMap.enabled = settings.shadow; sky.setShadows(settings.shadow); scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); } });
 function act(a, x) {
@@ -95,7 +102,8 @@ function frame(dt) {
     if (input.active && !p.dead) { const s = 0.0022 * input.sens; p.yaw -= input.dx * s; p.pitch = Math.max(-1.55, Math.min(1.55, p.pitch - input.dy * s)); }
     if (!busy || ui.open === 'machine' || p.dead) { placeCamera(0); game.update(dt, input); } input.clear(); placeCamera(dt); hold(game.inv.held?.k);
     preview(); guides(shared.uTime.value); body.root.visible = settings.third || p.dead > 0; if (body.root.visible) body.pose(dt, game.world, { x: p.x, y: smoothY, z: p.z, yaw: p.yaw, speed: Math.hypot(p.vx, p.vz), attack: game.swing > 0 ? 1 - game.swing : 0, pitch: p.pitch, dead: p.dead, air: !p.ground, flash: p.flash * 0.5 });
-  } else { demo.a += dt * 0.03; game.factory.update(dt); const cx = 112, cz = 96; camera.position.set(cx + Math.sin(demo.a) * 26, 36, cz + Math.cos(demo.a) * 26); camera.lookAt(cx - 3, 25, cz); body.root.visible = false; wire.visible = ghost.visible = arrow.visible = false; for (const n of [...game.mobs.npcs, game.mobs.pal]) n.p.pose(dt, game.world, { ...n, speed: 0 }); }
+  } else { demo.a += dt * 0.03; game.factory.update(dt); const mul = game.region === 'mul', V = game.places.village, cx = mul ? 112 : 112, cz = mul ? 96 : 98, cy = mul ? 25 : V.y + 3; camera.position.set(cx + Math.sin(demo.a) * 26, cy + 11, cz + Math.cos(demo.a) * 26); camera.lookAt(cx - 3, cy, cz); body.root.visible = false; wire.visible = ghost.visible = arrow.visible = false; for (const n of [...game.mobs.npcs, game.mobs.pal]) n.p.pose(dt, game.world, { ...n, speed: 0 }); }
+  extras.update(game, shared.uTime.value, settings.third, dt);
   const c = camera.position, far = terrain.radius * 16; terrain.update(c.x, c.z, mobile ? 5 : 7); machines.update(dt, shared.uTime.value, c.x, c.z, far); items.update(game.world, game.drops, camera, shared.uTime.value, sky.day, 40); particles.day = sky.day; particles.update(dt);
   const under = BLOCKS[game.world.get(Math.floor(c.x), Math.floor(c.y + 0.12), Math.floor(c.z))].kind === 'water'; sky.update(game.clock, c, far, under);
   renderer.clear(); renderer.info.reset(); renderer.render(scene, camera);
@@ -115,4 +123,4 @@ addEventListener('visibilitychange', () => { if (document.hidden && playing) gam
 // ---- 첫 화면
 progress(1); $('load').hidden = true; $('starts').hidden = false; $('starts').innerHTML = `${save ? '<button class="go" data-s="go">이어하기</button><button data-s="new">새로 시작</button>' : '<button class="go" data-s="go">시작하기</button>'}<p>${input.touch ? '가로 화면이 더 편합니다. 이어폰을 권합니다.' : '키보드와 마우스로 합니다. 이어폰을 권합니다.'}</p>`;
 $('starts').addEventListener('click', e => { const s = e.target.dataset.s; if (!s) return; if (s === 'new') { clearSave(); location.reload(); return; } startAudio(); playing = true; $('title').hidden = true; $('hud').hidden = false; $('touch').hidden = !input.touch; input.active = true; input.lock(); if (!save) game.say([['', '세상의 하늘에는 덮개가 있다. 거대한 태엽이 덮개를 열면 낮, 닫으면 밤이 된다.'], ['', '그 태엽이, 풀리고 있다.'], ['', '떠돌이 수선공 이음. 스승이 남긴 맞춤쇠 하나를 들고, 편지 한 통에 불려 강가 마을 물레골에 닿았다.']]); });
-window.__g = { game, ui, input, settings, camera, terrain, renderer, scene, THREE, frame, get fps() { return fps; } };
+window.__g = { game, machines, go, ui, input, settings, camera, terrain, renderer, scene, THREE, frame, get fps() { return fps; } };

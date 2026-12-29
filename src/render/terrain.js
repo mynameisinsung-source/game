@@ -72,8 +72,12 @@ export class Terrain {
     this.world = world; this.group = new THREE.Group(); scene.add(this.group);
     this.mats = [lit('tile'), lit('tile', { side: THREE.DoubleSide }, { cut: true, sway: true }), waterMaterial()];
     this.chunks = Array.from({ length: NC * NC }, () => ({ dirty: true, meshes: null })); this.radius = 5;
+    this.listen(world);
+  }
+  listen(world) {
     world.onDirty = (x0, z0, x1, z1) => { for (let cz = Math.max(0, z0 >> 4); cz <= Math.min(NC - 1, z1 >> 4); cz++) for (let cx = Math.max(0, x0 >> 4); cx <= Math.min(NC - 1, x1 >> 4); cx++) this.chunks[cx + cz * NC].dirty = true; };
   }
+  swap(world) { this.world = world; for (const c of this.chunks) { c.meshes?.forEach(m => { this.group.remove(m); m.geometry.dispose(); }); c.meshes = null; c.dirty = true; } this.listen(world); }
   build(cx, cz) {
     const c = this.chunks[cx + cz * NC]; c.dirty = false;
     const geos = meshChunk(this.world, cx, cz);

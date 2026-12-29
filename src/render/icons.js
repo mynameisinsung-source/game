@@ -35,6 +35,8 @@ function pixel(kind, col) {
     wrench: () => { for (let i = 0; i < 8; i++) { p(4 + i, 11 - i, col); p(5 + i, 11 - i, D); p(4 + i, 10 - i, L); } r(10, 1, 2, 4, col); r(12, 4, 3, 2, col); r(13, 2, 1, 1, null); p(10, 1, L); r(1, 11, 4, 4, col); r(2, 12, 2, 2, '#5fd0c0'); r(1, 11, 3, 1, L); },
     gun: () => { r(2, 5, 11, 3, col); r(2, 5, 11, 1, L); r(12, 4, 2, 5, D); r(4, 8, 5, 2, DD); r(3, 9, 3, 5, W); r(5, 9, 1, 5, WD); disc(7, 4, 1.6, '#5fd0c0'); r(8, 10, 1, 2, D); },
     armor: () => { r(4, 3, 8, 10, col); r(2, 3, 3, 4, D); r(11, 3, 3, 4, D); r(6, 2, 4, 2, null); r(5, 5, 3, 4, L); r(4, 11, 8, 1, DD); r(7, 6, 2, 2, '#5fd0c0'); r(4, 12, 8, 1, col); },
+    board: () => { r(2, 3, 12, 9, W); r(3, 4, 10, 7, col); r(4, 5, 4, 1, D); r(4, 7, 6, 1, D); disc(10, 8.5, 1.6, DD); p(10, 8, col); r(3, 13, 2, 2, WD); r(11, 13, 2, 2, WD); },
+    needle: () => { for (let i = 0; i < 11; i++) { p(2 + i, 13 - i, col); p(3 + i, 13 - i, D); } r(11, 1, 3, 3, col); p(12, 2, null); for (const [x, y] of [[10, 4], [8, 5], [6, 4], [4, 5], [3, 7]]) p(x, y, '#c4685a'); },
     boots: () => { for (const x of [2, 9]) { r(x, 3, 4, 6, col); r(x, 3, 4, 1, L); r(x, 9, 5, 2, D); r(x, 11, 4, 1, '#c3cbd0'); r(x + 1, 12, 3, 1, '#8e979d'); r(x, 13, 4, 1, '#c3cbd0'); } },
     pack: () => { r(3, 3, 4, 9, col); r(9, 3, 4, 9, col); r(4, 4, 1, 6, L); r(10, 4, 1, 6, L); r(6, 5, 4, 4, W); r(3, 12, 4, 2, DD); r(9, 12, 4, 2, DD); r(4, 14, 2, 1, '#ff9a3c'); r(10, 14, 2, 1, '#ff9a3c'); r(3, 7, 4, 1, D); r(9, 7, 4, 1, D); },
   };
@@ -71,7 +73,7 @@ export function buildIcons(renderer) {
         else root.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), ['side', 'side', 'top', 'bottom', 'side', 'side'].map(f => new THREE.MeshLambertMaterial({ map: tex(b.tiles[f]), alphaTest: 0.4 }))));
       } else {
         for (const part of MACHINE_MODELS[k]) { const m = new THREE.Mesh(part.geo ??= part.g.geo(), part.flat || mat); m.matrixAutoUpdate = false; part.a?.({ angle: 0, rpm: 0, x: 0, y: 0, z: 0, burn: 1, aim: 0 }, 0, m.matrix); root.add(m); }
-        zoom = { waterwheel: 1.5, windmill: 3.6, big_cog: 1.25 }[k] || 0.95;
+        zoom = { waterwheel: 1.5, windmill: 3.6, big_cog: 1.25, flywheel: 1.3, mast: 2.4 }[k] || 0.95;
         root.rotation.y = MACHINES[k].place === 'axis' ? 0.5 : -0.35;
       }
       if (root.children.length) { g.imageSmoothingEnabled = true; g.drawImage(shoot(zoom), 0, 0, S, S); }
@@ -109,5 +111,5 @@ export function itemMesh(k) {
   }
   const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   for (const p of MACHINE_MODELS[k]) { const m = new THREE.Mesh(p.geo ??= p.g.geo(), p.flat || mat); m.matrixAutoUpdate = false; p.a?.({ angle: 0, rpm: 0, x: 0, y: 0, z: 0, burn: 0, aim: 0 }, 0, m.matrix); g.add(m); }
-  g.scale.setScalar({ windmill: 0.25, waterwheel: 0.5, big_cog: 0.6 }[k] || 0.95); const o = new THREE.Group(); o.add(g); o.userData.block = true; return o;
+  g.scale.setScalar({ windmill: 0.25, waterwheel: 0.5, big_cog: 0.6, flywheel: 0.55, mast: 0.45 }[k] || 0.95); const o = new THREE.Group(); o.add(g); o.userData.block = true; return o;
 }

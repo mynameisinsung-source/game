@@ -18,6 +18,8 @@ export class World {
     this.edits = new Map();               // idx -> id (저장용)
     this.onDirty = () => {};              // (x0,z0,x1,z1) 다시 그릴 범위
     this.version = 0;                     // 기계 배치가 바뀔 때마다 증가
+    this.glow = new Map();                // idx -> 빛나는 기계의 밝기
+    this.wind = 1;                        // 0이면 바람이 멎어 풍차가 선다
     this.queue = new Int32Array(1 << 20);
   }
   get(x, y, z) { return inside(x, y, z) ? this.blocks[idx(x, y, z)] : y < 0 ? B.bedrock : 0; }
@@ -36,7 +38,8 @@ export class World {
     return true;
   }
   addEntity(e) { this.entities.set(idx(e.x, e.y, e.z), e); this.set(e.x, e.y, e.z, B.entity, false); this.version++; return e; }
-  removeEntity(e) { this.entities.delete(idx(e.x, e.y, e.z)); this.set(e.x, e.y, e.z, 0, false); this.version++; }
+  setGlow(x, y, z, v) { const i = idx(x, y, z); if (v) this.glow.set(i, v); else this.glow.delete(i); this.relight(x, z); }
+  removeEntity(e) { const lit = this.glow.delete(idx(e.x, e.y, e.z)); this.entities.delete(idx(e.x, e.y, e.z)); if (lit) this.relight(e.x, e.z); this.set(e.x, e.y, e.z, 0, false); this.version++; }
 
   // 빛 번짐. 큐에 든 칸에서 이웃으로 1씩 줄이며 퍼뜨린다. box가 있으면 그 안에서만.
   spread(q, tail, shift, x0, z0, x1, z1) {
@@ -75,7 +78,7 @@ export class World {
           const s = surf[x - x0 + (z - z0) * sw]; let m = s;
           for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + a, nz = z + b; if (nx >= x0 && nx <= x1 && nz >= z0 && nz <= z1) m = Math.max(m, surf[nx - x0 + (nz - z0) * sw]); }
           for (let y = s + 1; y <= Math.min(m + 1, H - 1); y++) q[tail++] = idx(x, y, z);
-        } else for (let y = 0; y < H; y++) { const i = idx(x, y, z), g = GLOW[bl[i]]; if (g) { L[i] |= g; q[tail++] = i; } }
+        } else for (let y = 0; y < H; y++) { const i = idx(x, y, z), g = GLOW[bl[i]] || (bl[i] === B.entity && this.glow.size ? this.glow.get(i) : 0); if (g) { L[i] |= g; q[tail++] = i; } }
         if (x === x0 || x === x1 || z === z0 || z === z1) for (let y = 0; y < H; y++) {
           const i = idx(x, y, z); if (OPAQUE[bl[i]]) continue;
           let best = 0;

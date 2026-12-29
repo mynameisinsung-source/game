@@ -50,5 +50,13 @@ add('farmland', '밭', { hard: 0.6, drop: 'dirt', tiles: { top: 'farmland', side
 
 add('rubble', '무너진 돌', { hard: 0.9, drop: 'cobble', tiles: 'cobble' });
 
+// 2막 바람턱
+add('chalk', '흰 바위', { ...rock(2.2, 1) });
+add('chalk_brick', '흰 돌벽돌', rock(2.4, 1));
+add('sail_red', '붉은 돛천', { hard: 0.4, tool: null });
+add('sail_yellow', '노란 돛천', { hard: 0.4 });
+add('sail_white', '흰 돛천', { hard: 0.4 });
+add('heath', '바람 풀밭', { hard: 0.7, drop: 'dirt', tiles: { top: 'heath_top', side: 'heath_side', bottom: 'dirt' } });
+
 export const BLOCKS = list;
 export const B = Object.fromEntries(list.map(b => [b.key, b.id]));

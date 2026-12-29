@@ -5,7 +5,7 @@ import { sfx } from '../ui/audio.js';
 export const xpFor = lv => Math.round(40 * Math.pow(lv, 1.45));
 export class Player {
   constructor(game) {
-    this.game = game; Object.assign(this, { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0.3, h: 1.75, yaw: 0, pitch: 0, eye: 1.6, level: 1, xp: 0, points: 0, stats: { hand: 0, frame: 0, ear: 0 }, hp: 100, st: 100, coin: 0, flash: 0, inv: 0, dead: 0, regen: 0, ringCd: 0, ammo: 0, bob: 0, fly: false, dash: 0, dashCd: 0, edge: 0 });
+    this.game = game; Object.assign(this, { ride: null, glide: false, lifted: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0.3, h: 1.75, yaw: 0, pitch: 0, eye: 1.6, level: 1, xp: 0, points: 0, stats: { hand: 0, frame: 0, ear: 0 }, hp: 100, st: 100, coin: 0, flash: 0, inv: 0, dead: 0, regen: 0, ringCd: 0, ammo: 0, bob: 0, fly: false, dash: 0, dashCd: 0, edge: 0 });
   }
   get maxHp() { return 100 + (this.level - 1) * 6 + this.stats.hand * 8; }
   get maxSt() { return 100 + this.stats.ear * 8; }
@@ -31,6 +31,8 @@ export class Player {
     if (i.jump && this.ground && !wet) { this.vy = this.trinket === 'boots' ? 11.2 : 8.3; this.ground = false; sfx('jump'); this.jumped = true; }
     else if (i.jump && !this.ground && !wet && this.trinket === 'pack' && this.st > 0 && this.vy < 4 && !this.jumped) { this.hover = true; this.vy = Math.min(4.6, this.vy + 46 * dt); this.st -= dt * 26; if (Math.random() < dt * 30) this.game.particles.steam(this.x - sn * 0.3, this.y + 0.7, this.z - cs * 0.3, 1.2); }
     if (!i.jump) this.jumped = false;
+    // 접는 연: 떨어지는 동안 점프를 누르고 있으면 펴진다
+    this.glide = !!(i.jump && !this.ground && !wet && !this.jumped && !this.hover && this.game.flags.kite && (this.vy < 0.5 || this.lifted)); if (this.glide) { if (this.vy < -2) this.vy += (-2 - this.vy) * Math.min(1, dt * 9); const g = Math.min(1, dt * 2.2), l = 8.2; this.vx += (tx / sp * l - this.vx) * g; this.vz += (tz / sp * l - this.vz) * g; }
     if (i.auto && this.blocked && this.ground && (i.f || i.s)) this.vy = 8.3;
     this.dashCd = Math.max(0, this.dashCd - dt); this.edge = Math.max(0, this.edge - dt); if (this.dash > 0) { this.dash -= dt; const v = wet ? 7 : 12.5; this.vx = this.dx * v; this.vz = this.dz * v; if (this.dash <= 0) { this.vx *= 0.4; this.vz *= 0.4; } }
     const px = this.x, pz = this.z, falling = this.vy; if (i.sneak && this.ground) { const o = { ...this }; move(w, this, dt); if (!this.ground) { Object.assign(this, { x: o.x, y: o.y, z: o.z, vx: 0, vz: 0, vy: 0, ground: true }); } } else move(w, this, dt);

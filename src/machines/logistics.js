@@ -2,7 +2,7 @@
 import { MACHINES, DIR } from '../data/machines.js';
 import { MILL, SMELT, PRESS, FUEL, ASSEMBLE, ITEMS } from '../data/items.js';
 import { BLOCKS, B } from '../data/blocks.js';
-import { solve, sourceRpm } from './kinetics.js';
+import { solve, sourceRpm, FLY_CAP } from './kinetics.js';
 
 const GAP = 0.25, STACK = 32, CHEST = 18;
 const SINGLE = { millstone: MILL, furnace: SMELT, press: PRESS };
@@ -20,6 +20,8 @@ export function newMachine(type, x, y, z, d, axis) {
   if (type === 'crank') e.wind = 0;
   if (type === 'turret') e.cool = 0;
   if (type === 'trade_box') e.sold = 0;
+  if (type === 'flywheel') Object.assign(e, { charge: 0, keep: 0 });
+  if (type === 'winch') e.wind = 0;
   return e;
 }
 const add = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; if (o[k] <= 0) delete o[k]; };
@@ -82,7 +84,8 @@ export class Factory {
       if (e.wind > 0) e.wind = Math.max(0, e.wind - dt);
       if (e.type === 'steam_engine') { if (e.burn > 0) e.burn -= dt; if (e.burn <= 0 && e.fuel.sunstone) { add(e.fuel, 'sunstone', -1); e.burn = 24; } }
       key += sourceRpm(world, e) + ',';
-    }
+    } else if (e.type === 'flywheel') key += e.charge > 0 ? 'f' : '-'; else if (e.type === 'winch') { if (e.wind > 0) e.wind = Math.max(0, e.wind - dt); e.rpm = e.wind > 0 ? 12 : 0; }
+    this.lamp = false;
     if (world.version !== this.version || key !== this.key) { this.version = world.version; this.key = key; this.nets = solve(world); this.ctx.emit('power', {}); }
     for (const e of world.entities.values()) { e.angle = (e.angle + (e.rpm || 0) * dt * Math.PI / 30) % (Math.PI * 48); this.step(e, dt); }
   }
@@ -166,6 +169,11 @@ export class Factory {
         if (e.prog >= 1) { e.prog = 0; if (b.drop) { add(e.out, b.drop); ctx.emit('drilled', { k: b.drop, n: 1, e }); } if (!b.vein) world.set(x, y, z, B.air); }
         return;
       }
+      case 'flywheel': { // 도는 동안 채우고, 다른 동력이 없으면 쓴다
+        if (!e.net || !e.rpm) return; if (e.net.coast) { e.charge = Math.max(0, e.charge - dt / 70 * Math.max(0.35, e.net.load / (FLY_CAP * e.net.wheels))); return; }
+        e.keep = Math.abs(e.rpm); e.charge = Math.min(1, e.charge + dt / 22); return;
+      }
+      case 'spinlamp': { const on = !!e.rpm; if (on !== !!e.on && !this.lamp) { this.lamp = true; e.on = on; world.setGlow(e.x, e.y, e.z, on ? 15 : 0); } return; } // 빛 계산이 무거워 한 번에 하나씩
       case 'turret': if (sp) { e.cool -= dt * sp; if (e.cool <= 0 && ctx.shoot(e)) e.cool = 1.4; } return;
     }
   }

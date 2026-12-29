@@ -39,6 +39,7 @@ const orePal = { sunstone: ['#8a5410', '#e08a1c', '#ffc23d', '#fff2a8'], copper:
 const planks = P => { P.mottle(['#a37342', '#ad7c49', '#b88652', '#c0905b'], 8); for (let y = 0; y < 4; y++) { P.px(0, y * 8 + 7, '#6d4826', S, 1).px(0, y * 8, '#cfa06a', S, 1).px((y * 13 + 5) % S, y * 8, '#6d4826', 1, 8); for (let i = 0; i < 5; i++) P.px((P.r() * S) | 0, y * 8 + 2 + ((P.r() * 4) | 0), '#94663a', 3 + P.r() * 7, 1); P.px((y * 13 + 7) % S, y * 8 + 3, '#4b4038', 1, 2); } };
 const flower = (c, d) => P => { for (let y = 14; y < S; y++) P.px(15 + Math.round(Math.sin(y / 5)), y, '#3f7d34', 2, 1); P.px(10, 22, '#4f9540', 5, 2).px(18, 25, '#4f9540', 5, 2); P.px(12, 6, c, 8, 8).px(10, 8, c, 12, 4).px(14, 4, c, 4, 12).px(12, 11, d, 8, 2).px(14, 8, '#ffe27a', 4, 4); };
 const blades = (P, cols, n, lo, hi) => { for (let i = 0; i < n; i++) { let x = 2 + P.r() * 28, dx = (P.r() - 0.5) * 0.5; const h = lo + P.r() * (hi - lo); for (let y = 0; y < h; y++) { P.px(x | 0, S - 1 - y, cols[Math.min(cols.length - 1, (y / hi * cols.length) | 0)], y < h * 0.6 ? 2 : 1, 1); x += dx; } } };
+const sail = (P, cols, seam) => { P.mottle(cols, 8); for (let x = 0; x < S; x += 2) for (let y = (x >> 1) & 1; y < S; y += 2) if (P.r() < 0.35) P.px(x, y, cols[0]); for (const y of [0, 16]) for (let x = 0; x < S; x += 4) P.px(x, y, seam, 2, 1); P.px(0, 1, cols[2], S, 1); };
 const PAINT = {
   grass_top: P => P.mottle(GRASS, 4).speck(46, ['#86c662', '#437c33'], 1, 2),
   dirt: P => P.mottle(DIRT, 4).speck(16, ['#a5825f', '#5a3d29'], 2, 1),
@@ -70,6 +71,11 @@ const PAINT = {
   wheat: P => { blades(P, ['#8a8a34', '#b59a3a', '#d9b548'], 9, 20, 27); for (let i = 0; i < 8; i++) { const x = 2 + i * 3.6, y = 2 + P.r() * 5; for (let k = 0; k < 5; k++) P.px(x, y + k * 2, k & 1 ? '#f2d26c' : '#d9a93a', 3, 2); } },
   sprout: P => blades(P, ['#4c8a3a', '#7dbb52'], 7, 5, 11),
   farmland: P => { P.mottle(['#4f3422', '#5b3d29', '#674731'], 4); for (let y = 2; y < S; y += 8) P.px(0, y, '#3c2718', S, 3).px(0, y + 3, '#7b5a40', S, 1); },
+  chalk: P => { P.mottle(['#cfccc2', '#d9d6cc', '#e3e0d6', '#ebe8df'], 8); for (let y = 5; y < S; y += 9) P.px(0, y, '#bdb9ad', S, 1).px((P.r() * 20) | 0, y + 1, '#f4f2ea', 12, 1); P.speck(10, ['#b3aea1'], 4, 1); },
+  chalk_brick: P => P.mottle(['#d6d0c0', '#ded9ca', '#e8e3d5'], 8).bricks(16, 8, '#a9a290', '#f7f4ea', '#c0b9a6'),
+  sail_red: P => sail(P, ['#a8473c', '#b8564a', '#c4685a'], '#7f332c'), sail_yellow: P => sail(P, ['#c79a48', '#d4aa58', '#deb96c'], '#99722e'), sail_white: P => sail(P, ['#d8cfb8', '#e4dcc6', '#eee7d4'], '#b3a98f'),
+  heath_top: P => P.mottle(['#8f9a4e', '#9da657', '#adb466', '#bcbf78'], 4).speck(40, ['#d0cd8c', '#7a8742'], 1, 2),
+  heath_side: P => { PAINT.dirt(P); for (let x = 0; x < S; x++) { const h = 6 + ((Math.sin(x * 0.9) + P.r() * 2.4) * 1.6 | 0); for (let y = 0; y < h; y++) P.px(x, y, ['#8f9a4e', '#9da657', '#adb466', '#bcbf78'][Math.max(0, 3 - ((y / h * 4) | 0))]); P.px(x, h, '#4a3322'); } },
 };
 for (const k in orePal) PAINT['vein_' + k] = P => { const c = orePal[k]; P.mottle([c[0], c[1], shade(c[1], 0.1), c[2]], 8).speck(16, [c[3]], 2, 2).speck(12, [shade(c[0], -0.35)], 6, 2).speck(8, [c[3]], 4, 1); };
 

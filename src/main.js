@@ -75,7 +75,7 @@ function hold(k) {
   if (k === heldKey) return; heldKey = k; grip.clear(); bodyGrip.clear(); if (fist) fist.visible = false; if (!k) return; const it = ITEMS[k], real = heldModel(k);
   if (real) { const b = heldModel(k), t = it.gun ? [0, 1.45, 0] : it.key === 'wrench' ? [-0.35, 0.35, 0.12] : it.sword ? [-0.5, 0.5, 0.32] : [-0.3, 0.7, 0.12]; real.rotation.set(...t); real.scale.setScalar(it.tool ? 0.85 : 1.15); grip.add(real); bodyGrip.add(b); if (it.gun) b.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(-1, 0, 0))); else b.rotation.set(-0.75, -Math.PI / 2, 0); if (fist) fist.visible = true; return; }
   const a = itemMesh(k), b = itemMesh(k); grip.add(a); bodyGrip.add(b); if (fist) { fist.visible = true; }
-  if (a.userData.block) { a.scale.multiplyScalar(0.2); a.position.set(-0.04, 0.07, -0.1); a.rotation.set(0.1, 0.7, 0); b.scale.multiplyScalar(0.3); b.position.set(0, 0, 0.2); }
+  if (a.userData.block) { a.scale.multiplyScalar(0.16); a.position.set(-0.03, 0.09, -0.08); a.rotation.set(0.1, 0.7, 0); b.scale.multiplyScalar(0.3); b.position.set(0, 0, 0.2); }
   else { const tool = it.tool || it.sword || it.key === 'wrench'; a.scale.setScalar(tool ? 0.44 : 0.28); if (tool) { a.position.set(0, 0.12, -0.12); a.rotation.set(-0.15, -1.15, 0.25); } else if (it.gun) { a.scale.setScalar(0.5); a.position.set(-0.02, 0.1, -0.2); a.rotation.set(0, 1.45, 0); } else { if (fist) a.scale.setScalar(0.2); a.position.set(-0.03, 0.09, -0.06); a.rotation.set(-0.12, -0.45, 0.06); } b.scale.setScalar(tool ? 0.95 : it.gun ? 0.7 : 0.4); b.rotation.set(it.gun ? 0 : 0.9, -Math.PI / 2, 0); b.position.set(0, it.gun ? 0 : 0.05, tool ? 0.35 : 0.15); }
 }
 // ---- 놓을 자리 미리보기

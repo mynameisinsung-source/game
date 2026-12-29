@@ -8,7 +8,7 @@ import { MACHINES } from '../data/machines.js';
 export const MODEL_FILES = [
   'mirror', 'sunpot', 'steam_pipe', 'pump', 'skylens', 'lightlock', 'ticker', 'brace', 'npc_ullim', 'oldspring', 'pulse', 'speedlock', 'steadylock', 'springhead',
   // 손에 드는 것: held_hand는 오른손과 팔뚝, 나머지는 held_<물건 이름>. 쥐는 자리가 원점, 위가 +Y, 팔꿈치는 +Z
-  'held_hand', 'held_wrench', 'held_wood_pick', 'held_copper_pick', 'held_iron_pick', 'held_brass_pick', 'held_copper_axe', 'held_iron_axe', 'held_wood_sword', 'held_copper_sword', 'held_iron_sword', 'held_brass_sword', 'held_steam_gun',
+  'held_hand', 'held_wrench', 'held_wood_pick', 'held_copper_pick', 'held_iron_pick', 'held_brass_pick', 'held_copper_axe', 'held_iron_axe', 'held_wood_sword', 'held_copper_sword', 'held_iron_sword', 'held_brass_sword', 'held_steam_gun', 'held_big_hammer', 'held_hour_lance',
   'shaft', 'cog', 'big_cog', 'gearbox', 'crank', 'waterwheel', 'windmill', 'steam_engine', 'belt', 'chest', 'funnel', 'splitter', 'sorter', 'lift', 'trade_box', 'furnace', 'millstone', 'press', 'drill', 'assembler', 'turret',
   'player', 'npc_miller', 'npc_smith', 'npc_kid', 'ttalkkak', 'hollow', 'rustbug', 'boiler', 'sheep', 'boss',
   'npc_narae', 'npc_hansol', 'npc_duri', 'npc_courier', 'sailor', 'sail',

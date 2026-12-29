@@ -49,6 +49,9 @@ export async function loadModels(set = 'hi', progress = () => {}, names = MODEL_
   try { if (each) { const q = entries.slice(), work = async () => { for (let e; (e = q.shift());) { await one(e); each(e[0]); if (!loadModels.hurry) await new Promise(r => setTimeout(r, 60)); } }; loadModels.rush = () => { loadModels.hurry = true; return Promise.all(Array.from({ length: 12 }, work)); }; await Promise.all([work(), work()]); } else await Promise.all(entries.map(one)); } finally { globalThis.createImageBitmap = bitmap; }
 }
 
+// 지역을 떠날 때 그래픽 메모리에서 모델 그림을 내린다. 다시 그릴 때 저절로 올라간다
+export function freeTextures() { for (const k in glb) glb[k].scene?.traverse(o => { const m = o.material; if (m) for (const n of ['map', 'normalMap', 'roughnessMap', 'emissiveMap']) m[n]?.dispose(); }); }
+
 // 손에 드는 모델. 없으면 null (그때는 픽셀 그림을 세워서 쓴다)
 export function heldModel(k) { const f = glb['held_' + k]; if (!f) return null; const g = f.clone(); g.traverse(o => { if (o.isMesh) { o.material = relit('uni', o.material, o.geometry); o.castShadow = true; } }); return g; }
 
@@ -184,7 +187,7 @@ export class Puppet {
   }
   // 앉는 동작이 없는 모델은 뼈를 직접 접어 앉힌다
   seat() { const b = this.bones ||= Object.fromEntries(['thighL', 'thighR', 'shinL', 'shinR', 'upper_armL', 'upper_armR'].map(k => [k, this.model?.getObjectByName(k)])); if (!b.thighL) return; b.thighL.rotation.set(-1.5, 0.12, 0); b.thighR.rotation.set(-1.5, -0.12, 0); b.shinL.rotation.set(1.45, 0, 0); b.shinR.rotation.set(1.45, 0, 0); for (const k of ['upper_armL', 'upper_armR']) b[k]?.rotation.set(-0.7, 0, 0); }
-  remove() { this.scene.remove(this.root); this.mat.dispose(); }
+  remove() { this.scene.remove(this.root); this.mat.dispose(); this.model?.traverse(o => o.skeleton?.dispose()); }
 }
 // ---- 입자
 export class Particles {

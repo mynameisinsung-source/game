@@ -1,5 +1,5 @@
 #!/bin/bash
-# 모델 전체를 다시 만든다. 필요한 것: Python 3.13(bpy 5.3.1, numpy, pillow), Node(npm i @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer sharp)
+# 모델 전체를 다시 만든다. 필요한 것: Python 3.13(bpy 5.3.1, numpy, pillow, scikit-image), Node(npm i @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer sharp)
 #   ./build.sh            전부 (4코어에서 1~2분)
 #   ./build.sh humans ieum   하나만 (결과는 out/ 에만 남는다)
 set -e; cd "$(dirname "$0")"; PY=${PY:-python3}; export TEX=${TEX:-$PWD/textures} OUT=$PWD/out

@@ -22,6 +22,12 @@
 - 그림은 WebP이고 색 그림만 들어 있습니다. 게임이 법선·금속성 그림을 읽지 않아서 뺐습니다. 넣은 판은 `tools/modeling/optimize.mjs`의 `full` 방식으로 만들 수 있습니다.
 - 정점 색에 그늘과 닳은 모서리가 들어 있습니다. 재질을 바꿀 때 정점 색(`COLOR_0`)을 곱해야 제 모습이 나옵니다.
 
+## 재질 그림
+
+`assets/textures/<재질>_{color,normal,orm}.webp`는 모델들이 함께 쓰는 원본 재질입니다. GLB의 재질 이름(brass, oak, linen …)과 파일 이름이 같으므로, 모델에서 그림을 빼고 이름으로 붙이면 적은 용량으로 금속 반사와 천 결을 살릴 수 있습니다.
+
+![사람 모델 전후](../../docs/models/people-before-after.jpg)
+
 ## 다시 만들기
 
 `tools/modeling/build.sh`로 전부 다시 만듭니다. 크기 단위는 m(가로 × 높이 × 깊이, 쉬는 자세 기준)입니다. 미리보기 그림은 줄이기 전 모델입니다.
@@ -45,10 +51,10 @@
 | `hollow.glb` | 0.96 × 1.90 × 0.51 | 36,928 | 헛돌이: attack, hit, idle, talk, walk, wind_down |
 | `lift.glb` | 0.80 × 1.04 × 1.02 | 9,568 | part1_tray, part2_tray |
 | `millstone.glb` | 1.02 × 0.96 × 1.02 | 9,252 | part1_stone |
-| `npc_kid.glb` | 0.50 × 1.56 × 0.38 | 26,296 | 콩이: attack, hit, idle, jump, run, talk, walk, wind_down, work |
-| `npc_miller.glb` | 0.60 × 1.72 × 0.46 | 29,036 | 배막동: attack, hit, idle, jump, run, talk, walk, wind_down, work |
-| `npc_smith.glb` | 0.54 × 1.52 × 0.73 | 26,932 | 구월: attack, hit, idle, jump, run, talk, walk, wind_down, work |
-| `player.glb` | 0.52 × 1.75 × 0.44 | 34,280 | 이음(주인공): attack, hit, idle, jump, run, swing, talk, walk, wind_down, work |
+| `npc_kid.glb` | 0.50 × 1.56 × 0.38 | 53,178 | 콩이: attack, hit, idle, jump, run, talk, walk, wind_down, work |
+| `npc_miller.glb` | 0.60 × 1.72 × 0.46 | 63,360 | 배막동: attack, hit, idle, jump, run, talk, walk, wind_down, work |
+| `npc_smith.glb` | 0.54 × 1.52 × 0.73 | 61,952 | 구월: attack, hit, idle, jump, run, talk, walk, wind_down, work |
+| `player.glb` | 0.52 × 1.75 × 0.44 | 68,438 | 이음(주인공): attack, hit, idle, jump, run, swing, talk, walk, wind_down, work |
 | `press.glb` | 1.02 × 1.13 × 1.00 | 7,372 | part1_head |
 | `rustbug.glb` | 1.19 × 0.58 × 1.12 | 5,740 | 녹벌레: gnaw, idle, scatter, walk |
 | `shaft.glb` | 1.00 × 0.21 × 0.21 | 1,212 | spin_shaft |
@@ -76,9 +82,9 @@
 | `recorder.glb` | 0.96 × 0.95 × 1.03 | 9,912 | 기록통: spin_drum |
 | `lockbox.glb` | 0.95 × 0.99 × 0.90 | 8,764 | 태엽 자물쇠 상자 |
 | `signpost.glb` | 1.13 × 2.07 × 0.90 | 1,636 | 길목 이정표 |
-| `npc_hansol.glb` | 0.52 × 1.76 × 0.37 | 31,120 | 한솔: hit, idle, sit, talk, walk, wind_down |
-| `npc_duri.glb` | 0.49 × 1.54 × 0.58 | 36,306 | 두리: hit, idle, talk, walk, wind_down |
-| `npc_courier.glb` | 0.57 × 1.72 × 0.53 | 36,296 | 배달꾼: attack, hit, idle, jump, run, talk, walk, wind_down, work |
+| `npc_hansol.glb` | 0.52 × 1.76 × 0.37 | 59,900 | 한솔: hit, idle, sit, talk, walk, wind_down |
+| `npc_duri.glb` | 0.49 × 1.54 × 0.58 | 72,151 | 두리: hit, idle, talk, walk, wind_down |
+| `npc_courier.glb` | 0.57 × 1.72 × 0.53 | 67,945 | 배달꾼: attack, hit, idle, jump, run, talk, walk, wind_down, work |
 
 줄기둥과 이정표는 바닥이 칸의 아래면이고 위로 칸을 넘어갑니다. 고름바퀴는 지름 2.1m입니다.
 
@@ -93,8 +99,8 @@
 | `sunfire.glb` | 1.08 × 1.28 × 1.00 | 12,488 | 볕돌 화덕: part1_fire (켜졌을 때만 보임), spin_shaft |
 | `bigclaw.glb` | 2.43 × 4.92 × 1.00 | 25,324 | 큰 집게 기둥: part1_arm (Y축 회전, +X로 약 1.36) |
 | `winder.glb` | 1.00 × 1.99 × 1.00 | 21,136 | 감개: spin_drum |
-| `npc_bongchul.glb` | 0.61 × 2.03 × 0.52 | 46,690 | 봉출: attack, hit, idle, jump, run, sit, talk, walk, wind_down, work |
-| `npc_junker.glb` | 0.53 × 1.70 × 1.10 | 44,578 | 고물상: attack, hit, idle, jump, run, sit, talk, walk, wind_down, work |
+| `npc_bongchul.glb` | 0.61 × 2.03 × 0.52 | 73,976 | 봉출: attack, hit, idle, jump, run, sit, talk, walk, wind_down, work |
+| `npc_junker.glb` | 0.53 × 1.70 × 1.10 | 76,498 | 고물상: attack, hit, idle, jump, run, sit, talk, walk, wind_down, work |
 | `npc_waker.glb` | 0.87 × 1.75 × 0.45 | 39,108 | 깨어난 울림이: hit, idle, sit, talk, walk, wind_down |
 
 분쇄기 톱니 굴림대의 중심은 z ±0.205, 화덕 축은 y 0.14, 감개 원통은 y 0.55입니다. 기둥과 감개는 바닥이 칸의 아래면이고 위로 칸을 넘어갑니다.
@@ -112,11 +118,11 @@
 | `sunlamp.glb` | 0.72 × 0.94 × 0.62 | 5,308 | 병동 햇볕 등: part1_glow |
 | `brake.glb` | 1.01 × 1.00 × 0.96 | 12,932 | 감개 제동 바퀴: part1_wheel (X축 회전) |
 | `chained.glb` | 1.13 × 1.40 × 0.93 | 1,174 | 사슬에 묶인 헛돌이: 정적 모델, 앞이 +X |
-| `npc_lampman.glb` | 0.51 × 2.19 × 0.66 | 36,750 | 등불이 할아범: hit, idle, sit, talk, walk, wind_down |
-| `npc_jeongi.glb` | 0.53 × 1.62 × 0.44 | 32,128 | 유모 정이: hit, idle, sit, talk, walk, wind_down, work |
-| `npc_guard.glb` | 0.52 × 1.76 × 1.12 | 32,264 | 초침대원: attack, hit, idle, run, sit, talk, walk, wind_down |
-| `npc_worker.glb` | 0.58 × 1.78 × 0.46 | 31,712 | 정시국 일꾼: attack, hit, idle, jump, run, sit, talk, walk, wind_down, work |
-| `npc_citizen.glb` | 0.49 × 1.70 × 0.41 | 33,666 | 한낮 시민: hit, idle, run, sit, talk, walk, wind_down |
+| `npc_lampman.glb` | 0.51 × 2.19 × 0.66 | 70,200 | 등불이 할아범: hit, idle, sit, talk, walk, wind_down |
+| `npc_jeongi.glb` | 0.53 × 1.62 × 0.44 | 67,286 | 유모 정이: hit, idle, sit, talk, walk, wind_down, work |
+| `npc_guard.glb` | 0.52 × 1.76 × 1.12 | 62,936 | 초침대원: attack, hit, idle, run, sit, talk, walk, wind_down |
+| `npc_worker.glb` | 0.58 × 1.78 × 0.46 | 58,996 | 정시국 일꾼: attack, hit, idle, jump, run, sit, talk, walk, wind_down, work |
+| `npc_citizen.glb` | 0.49 × 1.70 × 0.41 | 66,325 | 한낮 시민: hit, idle, run, sit, talk, walk, wind_down |
 
 승강장 팔은 칸 가운데 y 0.20에서 Y축으로 돌고 집게는 +X로 약 0.5입니다. 수레 의자 윗면은 y 0.19, 바닥은 y -0.12입니다. 신호 장치와 등불은 바닥이 칸의 아래면이고 위로 칸을 넘어갑니다. 유모 정이는 치마 앞자락 뼈(lap)가 하나 더 있습니다.
 
@@ -133,24 +139,24 @@
 | `boss_mulle_chigi.glb` | 3.54 × 3.74 × 1.57 | 23,300 | crank, hit, idle, slam, sweep, walk, wind_down |
 | `boss_nureum.glb` | 3.96 × 4.63 × 1.96 | 27,604 | idle, press, sign, walk |
 | `boss_small_hand.glb` | 1.33 × 2.09 × 1.31 | 14,184 | attack, hit, idle, turn, walk, wind_down |
-| `dodam.glb` | 0.53 × 1.70 × 0.41 | 15,154 | attack, hit, hold, idle, jump, run, talk, walk, wind_down, work |
-| `eungyeol.glb` | 0.54 × 2.41 × 0.46 | 17,207 | attack, hit, idle, jump, talk, walk, wind_down |
+| `dodam.glb` | 0.53 × 1.70 × 0.41 | 26,350 | attack, hit, hold, idle, jump, run, talk, walk, wind_down, work |
+| `eungyeol.glb` | 0.54 × 2.41 × 0.46 | 27,787 | attack, hit, idle, jump, talk, walk, wind_down |
 | `glass_scorpion.glb` | 0.84 × 0.72 × 1.39 | 5,058 | attack, idle, walk |
-| `guwol.glb` | 0.54 × 1.52 × 0.73 | 13,420 | attack, hit, idle, jump, run, talk, walk, wind_down, work |
-| `haeon.glb` | 0.33 × 1.16 × 0.26 | 14,308 | attack, hit, idle, talk, walk, wind_down, work |
+| `guwol.glb` | 0.54 × 1.52 × 0.73 | 25,160 | attack, hit, idle, jump, run, talk, walk, wind_down, work |
+| `haeon.glb` | 0.33 × 1.16 × 0.26 | 26,476 | attack, hit, idle, talk, walk, wind_down, work |
 | `heotdori_carrier.glb` | 0.86 × 1.69 × 0.86 | 16,749 | attack, hit, idle, talk, walk, wind_down |
 | `heotdori_nailer.glb` | 0.93 × 1.69 × 0.57 | 16,417 | attack, hit, idle, talk, walk, wind_down |
 | `heotdori_sailor.glb` | 1.83 × 1.69 × 0.63 | 16,762 | attack, fly, hit, idle, talk, walk, wind_down |
 | `heotdori_worker.glb` | 0.86 × 1.69 × 0.45 | 15,601 | attack, hit, idle, talk, walk, wind_down |
-| `ieum.glb` | 0.52 × 1.75 × 0.44 | 15,487 | attack, hit, idle, jump, run, swing, talk, walk, wind_down, work |
-| `kongi.glb` | 0.36 × 1.12 × 0.28 | 12,790 | attack, hit, idle, jump, run, talk, walk, wind_down, work |
-| `makdong.glb` | 0.60 × 1.72 × 0.46 | 13,303 | attack, hit, idle, jump, run, talk, walk, wind_down, work |
+| `ieum.glb` | 0.52 × 1.75 × 0.44 | 27,609 | attack, hit, idle, jump, run, swing, talk, walk, wind_down, work |
+| `kongi.glb` | 0.36 × 1.12 × 0.28 | 21,516 | attack, hit, idle, jump, run, talk, walk, wind_down, work |
+| `makdong.glb` | 0.60 × 1.72 × 0.46 | 25,756 | attack, hit, idle, jump, run, talk, walk, wind_down, work |
 | `mudeon.glb` | 1.68 × 2.18 × 0.76 | 23,272 | attack, grab, hit, idle, talk, walk |
-| `narae.glb` | 1.06 × 1.60 × 0.46 | 14,311 | attack, hit, idle, jump, run, talk, walk, wind_down, work |
+| `narae.glb` | 1.06 × 1.60 × 0.46 | 25,782 | attack, hit, idle, jump, run, talk, walk, wind_down, work |
 | `patrol_lamp.glb` | 0.56 × 1.42 × 0.68 | 6,420 | alarm, idle, walk, wind_down |
 | `rust_blob.glb` | 1.18 × 1.21 × 1.16 | 22,166 | attack, idle, roll |
 | `rust_bug.glb` | 0.34 × 0.17 × 0.32 | 2,804 | gnaw, idle, scatter, walk |
-| `seorin.glb` | 0.52 × 1.72 × 1.15 | 15,662 | attack, hit, idle, jump, run, talk, walk, wind_down |
+| `seorin.glb` | 0.52 × 1.72 × 1.15 | 24,984 | attack, hit, idle, jump, run, talk, walk, wind_down |
 | `swim.glb` | 0.78 × 2.02 × 0.45 | 23,554 | hit, idle, step_back, talk, walk |
 | `ttalkkak.glb` | 0.37 × 0.61 × 0.38 | 14,209 | click, idle, sit, step_down, talk, walk |
 

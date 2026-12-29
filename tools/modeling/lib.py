@@ -251,7 +251,7 @@ def shade(ao_dist=.35,rays=28,ground=True,wear=True):
             if wear:
                 a=[ed.calc_face_angle_signed(0) for ed in v.link_edges if len(ed.link_faces)==2]
                 if a: e=max(0,min(1,max(a)/.9))
-            p.col[v.index]=None if back>tot*.33 or ao<.26 else max(.42,min(1,ao*v[p.tint]*(.84+.16*e)))
+            soft=p.name=='skin_head'; p.col[v.index]=None if (back>tot*.33 or ao<.26) and not soft else max(.80 if soft else .42,min(1,(1-.35*(1-ao) if soft else ao)*v[p.tint]*(.95 if soft else .84+.16*e)))
         for _ in range(12): # vertices buried in other solids borrow their neighbours' shade
             bad=[v for v in p.bm.verts if p.col[v.index] is None]
             if not bad: break
@@ -295,7 +295,8 @@ def build_rigged(name,clips,fps=30,ao=.3,ground=True,lk=1):
     """one skinned mesh + armature. Every Part is a bone, vertices follow their part 100% (rigid machine joints)."""
     shade(ao,28,ground); sc=bpy.context.scene; sc.render.fps=fps
     ad=bpy.data.armatures.new(name+'_rig'); ar=bpy.data.objects.new(name,ad); sc.collection.objects.link(ar); bpy.context.view_layer.objects.active=ar; bpy.ops.object.mode_set(mode='EDIT')
-    for p in Part.all:
+    skins=[p for p in Part.all if getattr(p,'skin',None)]; bones=[p for p in Part.all if p not in skins]
+    for p in bones:
         b=ad.edit_bones.new(p.name); h=p.world.translation; b.head=h; b.tail=h+V((0,0,.12)); b.roll=0
         if p.parent: b.parent=ad.edit_bones[p.parent.name]
     bpy.ops.object.mode_set(mode='OBJECT'); obs=[]
@@ -307,13 +308,19 @@ def build_rigged(name,clips,fps=30,ao=.3,ground=True,lk=1):
         H=[tuple(x.vector) for x in me.attributes['rgb'].data]
         for i,c in p.col.items(): g=c**1.6; h=H[i]; ca.data[i].color=(g*h[0],g*h[1],g*h[2],1)
         me.attributes.remove(me.attributes['rgb']); me.attributes.remove(me.attributes['tint']); me.set_sharp_from_angle(angle=rad(SHARP)); ob=bpy.data.objects.new(p.name+'_m',me); sc.collection.objects.link(ob)
-        ob.vertex_groups.new(name=p.name).add(range(len(me.vertices)),1,'REPLACE'); obs.append(ob)
+        if p in skins:
+            T=sum(p.skin.values())+1e-9
+            for b,w in p.skin.items():
+                vg=ob.vertex_groups.new(name=b); w=np.round(w/T,3)
+                for j in np.nonzero(w>.004)[0]: vg.add([int(j)],float(w[j]),'REPLACE')
+        else: ob.vertex_groups.new(name=p.name).add(range(len(me.vertices)),1,'REPLACE')
+        obs.append(ob)
     for o in bpy.context.selected_objects: o.select_set(False)
     for o in obs: o.select_set(True)
     ob=obs[0]; bpy.context.view_layer.objects.active=ob; bpy.ops.object.join(); ob.name=ob.data.name=name+'_mesh'; ob.data.color_attributes.active_color=ob.data.color_attributes['Col']
     w=ob.modifiers.new('wn','WEIGHTED_NORMAL'); w.keep_sharp=True; w.weight=60; bpy.ops.object.modifier_apply(modifier='wn')
-    ob.parent=ar; ob.modifiers.new('arm','ARMATURE').object=ar; ar.animation_data_create(); names={p.name for p in Part.all}
-    pts={p.name:np.array([tuple(v.co) for v in p.bm.verts]) for p in Part.all if p.bm.verts}; rest={b.name:b.matrix_local.inverted() for b in ad.bones}
+    ob.parent=ar; ob.modifiers.new('arm','ARMATURE').object=ar; ar.animation_data_create(); names={p.name for p in bones}
+    pts={p.name:np.array([tuple(v.co) for v in p.bm.verts]) for p in bones if p.bm.verts}; sk=[(np.array([tuple(v.co) for v in p.bm.verts]),{b:w/(sum(p.skin.values())+1e-9) for b,w in p.skin.items()}) for p in skins]; rest={b.name:b.matrix_local.inverted() for b in ad.bones}
     for cn,(L,fn) in clips.items():
         ac=bpy.data.actions.new(cn); ac.use_fake_user=True; ar.animation_data.action=ac; n=max(2,round(L*fps)); step=2; used=set(); fr=list(range(0,n,step))+[n]
         poses=[fn(f/n) for f in fr]
@@ -331,6 +338,10 @@ def build_rigged(name,clips,fps=30,ao=.3,ground=True,lk=1):
             if cn in SETTLE and 'root' in names: # keep the whole body on the ground while it folds up
                 rb=ar.pose.bones['root']; base=V(q['root'][1])*lk if 'root' in q else V((0,0,0)); B=rb.bone.matrix_local.to_3x3().inverted(); rb.location=B@base; bpy.context.view_layer.update()
                 low=min((float((P@np.array(ar.pose.bones[bn].matrix@rest[bn])[2,:3]+(ar.pose.bones[bn].matrix@rest[bn])[2][3]).min()) for bn,P in pts.items()),default=0)
+                for P,w in sk:
+                    z=0
+                    for b,x in w.items(): m=np.array(ar.pose.bones[b].matrix@rest[b]); z=z+x*(P@m[2,:3]+m[2,3])
+                    low=min(low,float(np.min(z)))
                 rb.location=B@(base+V((0,0,max(0,-low)))); rb.keyframe_insert('location',frame=f)
         for pb in ar.pose.bones: pb.rotation_quaternion=(1,0,0,0); pb.location=(0,0,0)
     ar.animation_data.action=None

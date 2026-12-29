@@ -10,4 +10,4 @@ names() { $PY -c "import sys; sys.argv=['x']; import $1; print(*$1.A)"; }
 run humans $(names humans); run robots $(names robots); run bosses mulle_chigi dotdeung nureum big_hand small_hand juwodami batchim rust_bug rust_blob patrol_lamp glass_scorpion
 run machines $(names machines); run blocks $(names blocks); run props $(names props)
 export PRE=game; run humans ieum makdong guwol kongi; run bosses ttalkkak worker rust_bug boiler sheep mulle_chigi
-for d in characters machines props village; do node optimize.mjs out/$d ../../assets/models/library/$d; done; node optimize.mjs out/game ../../assets/models
+for d in characters machines props village; do node optimize.mjs out/$d ../../assets/models/library/$d; done; node optimize.mjs out/game ../../assets/models game

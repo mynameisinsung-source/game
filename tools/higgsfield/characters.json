@@ -1,0 +1,157 @@
+{
+ "player": {
+  "h": 1.75
+ },
+ "npc_miller": {
+  "h": 1.72
+ },
+ "npc_smith": {
+  "h": 1.52
+ },
+ "npc_kid": {
+  "h": 1.55
+ },
+ "npc_narae": {
+  "h": 1.6
+ },
+ "npc_hansol": {
+  "h": 1.76
+ },
+ "npc_duri": {
+  "h": 1.54,
+  "drop": [
+   "sit",
+   "run",
+   "jump",
+   "attack"
+  ]
+ },
+ "npc_bongchul": {
+  "h": 2.03,
+  "face": {
+   "size": 0.36
+  }
+ },
+ "npc_seorin": {
+  "h": 1.72,
+  "lift": 0.62
+ },
+ "npc_eungyeol": {
+  "h": 1.74,
+  "drop": [
+   "sit"
+  ]
+ },
+ "npc_haeon": {
+  "h": 1.16,
+  "drop": [
+   "sit",
+   "run",
+   "jump",
+   "attack"
+  ]
+ },
+ "npc_mirinae": {
+  "h": 1.72,
+  "stiff": [
+   {
+    "a": [
+     0.26,
+     1.74,
+     -0.72
+    ],
+    "b": [
+     0.0,
+     0.95,
+     -0.27
+    ],
+    "r": 0.14,
+    "bone": "chest",
+    "tilt": 14
+   },
+   {
+    "a": [
+     -0.43,
+     0.38,
+     0.0
+    ],
+    "b": [
+     -0.27,
+     0.7,
+     -0.06
+    ],
+    "r": 0.07,
+    "bone": "hips"
+   }
+  ]
+ },
+ "npc_dodam": {
+  "h": 1.7
+ },
+ "npc_jeongi": {
+  "h": 1.62,
+  "drop": [
+   "sit",
+   "run",
+   "jump",
+   "attack"
+  ]
+ },
+ "npc_lampman": {
+  "h": 1.7
+ },
+ "npc_citizen": {
+  "h": 1.7
+ },
+ "npc_guard": {
+  "h": 1.76,
+  "drop": [
+   "sit"
+  ]
+ },
+ "npc_worker": {
+  "h": 1.78,
+  "base": "npc_citizen",
+  "tint": {
+   "from": [
+    75,
+    185
+   ],
+   "to": [
+    222,
+    1.0,
+    0.95
+   ]
+  }
+ },
+ "npc_courier": {
+  "h": 1.72,
+  "base": "npc_citizen",
+  "tint": {
+   "from": [
+    75,
+    185
+   ],
+   "to": [
+    38,
+    1.25,
+    1.25
+   ]
+  }
+ },
+ "npc_junker": {
+  "h": 1.7,
+  "base": "npc_hansol",
+  "tint": {
+   "from": [
+    150,
+    215
+   ],
+   "to": [
+    20,
+    1.25,
+    0.95
+   ]
+  }
+ }
+}

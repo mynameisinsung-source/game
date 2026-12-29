@@ -14,7 +14,7 @@ const glb = {};
 // GLB 재질을 블록 빛을 받는 재질로 바꾼다. 색, 그림, 정점 색은 그대로 쓴다.
 const relit = (mode, s, geo) => {
   if (!surface.env) return plainMat(mode, s, geo);
-  const d = dress(s.name) || { roughness: s.roughness ?? 0.8, metalness: s.metalness ?? 0 };
+  const d = dress(s.name) || { map: s.map || null, normalMap: s.normalMap || null, roughness: s.roughness ?? 0.8, metalness: s.metalness ?? 0 }; // 자기 그림이 있는 모델(Higgsfield 인물)은 그 그림을 쓴다
   return lit(mode, { ...d, color: s.color?.clone(), vertexColors: !!geo.attributes.color, side: s.side, transparent: s.transparent, opacity: s.opacity, alphaTest: s.alphaTest, emissive: s.emissive?.clone(), emissiveIntensity: s.emissiveIntensity ?? 1, envMap: surface.env, envMapIntensity: 0.55 }, { plain: true, pbr: true });
 };
 const plainMat = (mode, s, geo) => lit(mode, { color: s.color?.clone().multiplyScalar(s.userData?.boost || 1), map: s.map || null, vertexColors: !!geo.attributes.color, side: s.side, transparent: s.transparent, opacity: s.opacity, alphaTest: s.alphaTest, emissive: s.emissive?.clone(), emissiveMap: s.emissiveMap || null, emissiveIntensity: s.emissiveIntensity ?? 1 }, { plain: true });

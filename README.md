@@ -70,6 +70,8 @@ npm test         # 기계 계산 자동 테스트
 
 원본 GLB를 바꿨다면 `tools/pack-models.mjs`로 두 벌을 다시 만듭니다. 사용법은 그 파일 맨 위에 있습니다.
 
+PC용은 재질 이름(`brass`, `linen` …)과 같은 이름의 `assets/textures/<이름>_{color,normal,orm}.webp`를 붙여 금속 반사와 천 결을 냅니다. 메뉴의 '고운 그림'을 켜면 휴대폰에서도 PC용을 씁니다.
+
 - **캐릭터** (`player`, `npc_miller`, `npc_smith`, `npc_kid`, `ttalkkak`, `hollow`, `rustbug`, `boiler`, `sheep`, `boss`): 발밑이 원점, 앞은 +Z, 크기는 미터 단위. 애니메이션 이름이 `idle`, `walk`, `attack`이면 저절로 재생합니다. `hit`, `wind_down`, `talk`, `sit`도 있으면 맞을 때, 멈출 때, 말할 때, 쉴 때 씁니다. 키는 플레이어 1.75, 헛돌이 1.9, 딸깍 0.8, 물레치기 5.
 - **기계** (`src/data/machines.js`의 이름): 한 칸이 1×1×1, 가운데가 원점, 앞(또는 회전축)은 +X. 이름이 `spin_`으로 시작하는 부분은 X축으로 돕니다. `part1_`처럼 `part숫자_`로 시작하는 부분은 임시 도형(`models.js`의 `MACHINE_MODELS`)의 같은 번호 조각과 똑같이 움직입니다.
 - 블록 그림은 `src/render/textures.js`의 `TILE_IMAGES`에 PNG 경로를 적어 바꿉니다.

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { MACHINE_MODELS, CHARACTERS, MODEL_FILES, orient } from './models.js';
 import { MACHINES, DIR } from '../data/machines.js';
 import { cartPos } from '../machines/rails.js';
-import { lit, shared } from './materials.js';
+import { lit, shared, surface, dress } from './materials.js';
 import { atlas, CELL, COLS } from './icons.js';
 
 const tmp = new THREE.Matrix4(), tmp2 = new THREE.Matrix4(), v3 = new THREE.Vector3(), q4 = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
@@ -12,7 +12,12 @@ export const lightVec = (world, x, y, z, out) => { const l = world.lightAt(x, y,
 // ---- GLB 교체
 const glb = {};
 // GLB 재질을 블록 빛을 받는 재질로 바꾼다. 색, 그림, 정점 색은 그대로 쓴다.
-const relit = (mode, s, geo) => lit(mode, { color: s.color?.clone().multiplyScalar(s.userData?.boost || 1), map: s.map || null, vertexColors: !!geo.attributes.color, side: s.side, transparent: s.transparent, opacity: s.opacity, alphaTest: s.alphaTest, emissive: s.emissive?.clone(), emissiveMap: s.emissiveMap || null, emissiveIntensity: s.emissiveIntensity ?? 1 }, { plain: !!s.map });
+const relit = (mode, s, geo) => {
+  if (!surface.env) return plainMat(mode, s, geo);
+  const d = dress(s.name) || { roughness: s.roughness ?? 0.8, metalness: s.metalness ?? 0 };
+  return lit(mode, { ...d, color: s.color?.clone(), vertexColors: !!geo.attributes.color, side: s.side, transparent: s.transparent, opacity: s.opacity, alphaTest: s.alphaTest, emissive: s.emissive?.clone(), emissiveIntensity: s.emissiveIntensity ?? 1, envMap: surface.env, envMapIntensity: 0.55 }, { plain: true, pbr: true });
+};
+const plainMat = (mode, s, geo) => lit(mode, { color: s.color?.clone().multiplyScalar(s.userData?.boost || 1), map: s.map || null, vertexColors: !!geo.attributes.color, side: s.side, transparent: s.transparent, opacity: s.opacity, alphaTest: s.alphaTest, emissive: s.emissive?.clone(), emissiveMap: s.emissiveMap || null, emissiveIntensity: s.emissiveIntensity ?? 1 }, { plain: true });
 // 조각을 자기 자리를 중심으로 돌린다
 const pivot = (node, axis, k) => { const c = node.getWorldPosition(new THREE.Vector3()), off = Math.hypot(axis === 'x' ? 0 : c.x, c.y, axis === 'x' ? c.z : 0) > 0.005, back = new THREE.Matrix4(); if (axis === 'x') c.x = 0; else c.z = 0; back.makeTranslation(-c.x, -c.y, -c.z); return (e, t, m) => { axis === 'x' ? m.makeRotationX(e.angle * k) : m.makeRotationZ(e.angle * k); if (off) { m.setPosition(c.x, c.y, c.z); m.multiply(back); } }; };
 const wheel = p => { const f = pivot(p, 'x', 1), q = {}; return (e, t, m) => { e.show = (e.show || 0) + ((e.turn || 0) * 1.3 - (e.show || 0)) * 0.12; q.angle = e.show; f(q, t, m); }; }; // 제동 바퀴

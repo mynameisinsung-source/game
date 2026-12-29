@@ -1,6 +1,6 @@
 // 원본 GLB를 게임용 두 벌로 가볍게 만든다.
-//   hi  : PC용. 기계는 색 그림을 남기고 삼각형만 줄인다
-//   lite: 휴대폰용. 그림 색을 정점 색에 구워 재질 하나로 합친다 (캐릭터는 두 벌 모두 이렇게 한다)
+//   hi  : PC용. 삼각형만 줄이고 그림은 뺀다. 게임이 재질 이름으로 assets/textures/의 그림을 붙인다
+//   lite: 휴대폰용. 그림 색을 정점 색에 구워 재질 하나로 합친다
 // 사용법: 게임 밖의 빈 폴더에서
 //   npm i @gltf-transform/core@4 @gltf-transform/extensions@4 @gltf-transform/functions@4 meshoptimizer sharp
 //   이 파일을 그 폴더에 복사하고 node pack-models.mjs <원본 폴더> <게임의 assets/models>
@@ -17,15 +17,15 @@ const lin = c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const tris = d => d.getRoot().listMeshes().reduce((s, m) => s + m.listPrimitives().reduce((a, p) => a + (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3, 0), 0);
 // 게임에는 반사가 없어서 쇠붙이가 어둡게 보인다. 그만큼 밝힌다.
 const metal = m => (/brass|gold/i.test(m.getName()) ? 1.75 : /copper|iron|steel|metal/i.test(m.getName()) ? 1.5 : 1);
-const GOAL = { hi: { machine: 3600, char: 15000, boss: 26000 }, lite: { machine: 1300, char: 9000, boss: 14000 } }, ERR = { hi: 0.004, lite: 0.02, char: 0.006 };
+const GOAL = { hi: { machine: 9000, char: 42000, boss: 60000 }, lite: { machine: 1300, char: 9000, boss: 14000 } }, ERR = { hi: 0.0015, lite: 0.02, char: 0.0025 };
 
 for (const mode of ['hi', 'lite']) {
   const out = path.join(dst, mode); fs.mkdirSync(out, { recursive: true }); let sum = 0;
   for (const f of fs.readdirSync(src).filter(f => f.endsWith('.glb')).sort()) {
     const d = await io.read(path.join(src, f)); d.setLogger(new Logger(Logger.Verbosity.SILENT)); const R = d.getRoot(), before = tris(d), key = f.slice(0, -4);
-    for (const m of R.listMaterials()) { m.setNormalTexture(null).setMetallicRoughnessTexture(null).setOcclusionTexture(null).setMetallicFactor(0).setRoughnessFactor(1); }
+    for (const m of R.listMaterials()) { if (mode === 'hi') { m.setNormalTexture(null).setMetallicRoughnessTexture(null).setOcclusionTexture(null).setBaseColorTexture(null).setEmissiveTexture(null); continue; } m.setNormalTexture(null).setMetallicRoughnessTexture(null).setOcclusionTexture(null).setMetallicFactor(0).setRoughnessFactor(1); }
     const skin = R.listSkins().length > 0; // 캐릭터는 여럿이 동시에 움직이므로 PC에서도 재질을 합친다
-    if (mode === 'lite' || skin) {
+    if (mode === 'lite') {
       const one = d.createMaterial('lite'), glow = new Map();
       for (const mesh of R.listMeshes()) for (const p of mesh.listPrimitives()) {
         const m = p.getMaterial(), t = m.getBaseColorTexture(), f4 = m.getBaseColorFactor(), k = metal(m); let c = [1, 1, 1];
@@ -37,14 +37,11 @@ for (const mode of ['hi', 'lite']) {
         p.setMaterial(mat);
       }
       for (const mesh of R.listMeshes()) { const by = new Map(); for (const p of mesh.listPrimitives()) { const k = p.getMaterial(); by.set(k, [...(by.get(k) || []), p]); } for (const [, ps] of by) if (ps.length > 1) { const j = joinPrimitives(ps); ps.forEach(p => mesh.removePrimitive(p)); mesh.addPrimitive(j); } }
-    } else {
-      for (const m of R.listMaterials()) { const k = metal(m); if (k > 1) m.setExtras({ boost: k }); }
-      for (const t of R.listTextures()) t.setImage(new Uint8Array(await sharp(t.getImage()).resize(192, 192, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer())).setMimeType('image/jpeg');
     }
-    await d.transform(dedup(), resample(), weld());
+    await d.transform(dedup({ keepUniqueNames: true }), resample(), weld());
     const goal = GOAL[mode][/^(boss|sail|heap|bighand|smallhand|nureum)$/.test(key) ? 'boss' : skin ? 'char' : 'machine'], ratio = Math.min(1, goal / tris(d));
     if (ratio < 1) for (const mesh of R.listMeshes()) for (const p of mesh.listPrimitives()) simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio, error: skin ? ERR.char : ERR[mode] });
-    await d.transform(quantize({ pattern: /^(NORMAL|COLOR|JOINTS|WEIGHTS)/, quantizeNormal: 8, quantizeColor: 8, quantizeWeight: 8 }), prune({ keepLeaves: true, keepExtras: true }));
+    await d.transform(quantize({ pattern: /^(NORMAL|COLOR|JOINTS|WEIGHTS)/, quantizeNormal: 8, quantizeColor: 8, quantizeWeight: 8 }), prune({ keepLeaves: true, keepExtras: true, keepAttributes: true }));
     await io.write(path.join(out, f), d); const kb = fs.statSync(path.join(out, f)).size / 1024; sum += kb; console.log(mode, key.padEnd(13), before, '→', Math.round(tris(d)), `${kb | 0}KB`);
   }
   console.log(mode, 'total', (sum / 1024).toFixed(1), 'MB');

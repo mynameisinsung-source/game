@@ -1,7 +1,7 @@
 // 시작점: 그리기 준비, 시점, 매 프레임 흐름
 import * as THREE from 'three';
 import { buildTiles, TILE, TILE_CANVAS } from './render/textures.js';
-import { shared } from './render/materials.js';
+import { shared, loadSurfaces } from './render/materials.js';
 import { Terrain } from './render/terrain.js';
 import { buildIcons, itemMesh } from './render/icons.js';
 import { MachineView, ItemView, Particles, Sky, Puppet, Extras, loadModels } from './render/view.js';
@@ -31,7 +31,7 @@ const resize = () => { const w = innerWidth, h = innerHeight; renderer.setPixelR
 
 // ---- 준비
 progress(0.05); await tick();
-shared.uTiles.value = await buildTiles(); await loadModels(settings.fine ? 'hi' : 'lite', r => progress(0.05 + r * 0.12)); progress(0.17); await tick(); buildIcons(renderer); progress(0.25); await tick();
+shared.uTiles.value = await buildTiles(); if (settings.fine) await loadSurfaces(renderer); await loadModels(settings.fine ? 'hi' : 'lite', r => progress(0.05 + r * 0.12)); progress(0.17); await tick(); buildIcons(renderer); progress(0.25); await tick();
 const sky = new Sky(scene, settings.shadow), particles = new Particles(scene), save = readSave(), game = new Game({ scene, sky, particles }); game.settings = settings;
 const pal = {}; game.palette = b => pal[b.key] ??= (() => { const t = TILE_CANVAS[TILE[b.tiles.side]].getContext('2d').getImageData(0, 0, 32, 32).data, o = []; for (let i = 0; i < 40 && o.length < 5; i++) { const j = ((i * 397) % 1024) * 4; if (t[j + 3] > 100) o.push(`rgb(${t[j]},${t[j + 1]},${t[j + 2]})`); } return o; })();
 game.start(save, r => progress(0.25 + r * 0.3)); progress(0.6); await tick();

@@ -15,9 +15,9 @@ export const MODEL_FILES = [
   'crusher', 'gripper', 'sunfire', 'bigclaw', 'winder',
   'fan', 'flywheel', 'spinlamp', 'mast', 'winch', 'recorder', 'lockbox', 'signpost',
   'npc_seorin', 'npc_eungyeol', 'npc_haeon', 'bighand', 'smallhand', 'patrol', 'cart', 'depot', 'signal', 'streetlamp', 'sunlamp', 'brake', 'chained',
+  'mirror', 'sunpot', 'steam_pipe', 'pump', 'skylens', 'lightlock', 'ticker', 'brace', 'npc_ullim', 'oldspring', 'pulse', 'speedlock', 'steadylock', 'springhead',
   'npc_lampman', 'npc_jeongi', 'npc_guard', 'npc_worker', 'npc_citizen',
   'npc_shwim', 'nureum', 'glassbug',
-  'mirror', 'sunpot', 'steam_pipe', 'pump', 'skylens', 'lightlock', 'ticker', 'brace', 'npc_ullim', 'oldspring', 'pulse', 'speedlock', 'steadylock', 'springhead',
   'npc_dodam', 'listen_chair', 'firstbell',
 ];
 // 1막에서 바로 쓰는 것. 새로 시작하면 이것만 받고 들어가고, 나머지는 노는 동안 받는다

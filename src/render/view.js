@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { MACHINE_MODELS, CHARACTERS, MODEL_FILES, orient } from './models.js';
 import { MACHINES, DIR } from '../data/machines.js';
 import { cartPos } from '../machines/rails.js';
+import { connects, isKinetic } from '../machines/kinetics.js';
 import { lit, shared, surface, dress } from './materials.js';
 import { atlas, CELL, COLS } from './icons.js';
 
@@ -21,6 +22,14 @@ const plainMat = (mode, s, geo) => lit(mode, { color: s.color?.clone().multiplyS
 // 조각을 자기 자리를 중심으로 돌린다
 const pivot = (node, axis, k) => { const c = node.getWorldPosition(new THREE.Vector3()), off = Math.hypot(axis === 'x' ? 0 : c.x, c.y, axis === 'x' ? c.z : 0) > 0.005, back = new THREE.Matrix4(); if (axis === 'x') c.x = 0; else c.z = 0; back.makeTranslation(-c.x, -c.y, -c.z); return (e, t, m) => { axis === 'x' ? m.makeRotationX(e.angle * k) : m.makeRotationZ(e.angle * k); if (off) { m.setPosition(c.x, c.y, c.z); m.multiply(back); } }; };
 const wheel = p => { const f = pivot(p, 'x', 1), q = {}; return (e, t, m) => { e.show = (e.show || 0) + ((e.turn || 0) * 1.3 - (e.show || 0)) * 0.12; q.angle = e.show; f(q, t, m); }; }; // 제동 바퀴
+// 증기관: 몸통과 여섯 팔로 나누고, 이웃과 이어진 쪽 팔만 보인다
+const armsOf = geo => {
+  const g = geo.index ? geo.toNonIndexed() : geo, P = g.attributes.position.array, bins = Array.from({ length: 7 }, () => []);
+  for (let t = 0; t < P.length / 9; t++) { const c = [0, 1, 2].map(k => (P[t * 9 + k] + P[t * 9 + 3 + k] + P[t * 9 + 6 + k]) / 3), k = [0, 1, 2].reduce((a, b) => Math.abs(c[b]) > Math.abs(c[a]) ? b : a), far = Math.max(...[0, 3, 6].map(i => Math.abs(P[t * 9 + i + k]))); bins[far > 0.27 ? k * 2 + (c[k] < 0 ? 1 : 0) : 6].push(t); }
+  return bins.map(b => { if (!b.length) return null; const o = new THREE.BufferGeometry(); for (const n in g.attributes) { const a = g.attributes[n], z = a.itemSize * 3, v = new a.array.constructor(b.length * z); b.forEach((t, i) => v.set(a.array.subarray(t * z, t * z + z), i * z)); o.setAttribute(n, new THREE.BufferAttribute(v, a.itemSize, a.normalized)); } return o; });
+};
+const armShow = Array.from({ length: 6 }, (_, d) => (e, t, m) => { if (e.arms !== undefined && !(e.arms >> d & 1)) m.makeScale(0, 0, 0); });
+const links = (w, e) => { let b = 0; DIR.forEach(([x, y, z], d) => { const n = w.entity(e.x + x, e.y + y, e.z + z); if (n && isKinetic(n.type) && connects(n, d ^ 1)) b |= 1 << d; }); return b || 3; };
 export async function loadModels(set = 'hi', progress = () => {}) {
   const entries = MODEL_FILES.map(k => [k, `assets/models/${set}/${k}.glb`]); let done = 0; if (!entries.length) return;
   const { GLTFLoader, cloneSkinned } = await import('../../vendor/gltf.min.js'), L = new GLTFLoader(), bitmap = globalThis.createImageBitmap; globalThis.createImageBitmap = undefined; // blob: 주소를 fetch 하지 못하는 화면에서도 그림을 읽게 한다
@@ -31,7 +40,7 @@ export async function loadModels(set = 'hi', progress = () => {}) {
         f.scene.updateMatrixWorld(true); const parts = [], old = MACHINE_MODELS[k], mats = new Map();
         f.scene.traverse(o => { if (!o.isMesh) return; let a = null; for (let p = o; p; p = p.parent) { const n = /^part(\d+)_/.exec(p.name); if (n) { a = k === 'mast' ? pivot(p, 'z', 2) : k === 'brake' ? wheel(p) : old[n[1]]?.a || null; break; } if (/^axle/.test(p.name)) { a = pivot(p, 'z', -1); break; } if (p.name.startsWith('spin_')) { a = pivot(p, 'x', { fan: 6, winch: 3 }[k] || (/B$/.test(p.name) ? -1 : 1)); break; } }
           if (!mats.has(o.material)) mats.set(o.material, { mat: relit('inst', o.material, o.geometry), flat: new THREE.MeshLambertMaterial({ color: o.material.color.clone().multiplyScalar(o.material.userData.boost || 1), map: o.material.map, vertexColors: !!o.geometry.attributes.color }) }); // flat: 아이콘과 손에 든 모습
-          parts.push({ geo: o.geometry.clone().applyMatrix4(o.matrixWorld), ...mats.get(o.material), a }); });
+          const geo = o.geometry.clone().applyMatrix4(o.matrixWorld), m = mats.get(o.material); if (k === 'steam_pipe') armsOf(geo).forEach((g, d) => { if (g) parts.push({ geo: g, ...m, a: armShow[d] || null, still: true }); }); else parts.push({ geo, ...m, a }); });
         if (parts.length) MACHINE_MODELS[k] = parts;
       }
     } catch (err) { console.warn('모델을 읽지 못해 임시 도형을 씁니다:', k, err); }
@@ -57,7 +66,7 @@ export class MachineView {
     this.t -= dt; const relight = this.t <= 0; if (relight) this.t = 0.4;
     if (w.version !== this.version || relight) {
       this.version = w.version; for (const k in by) by[k].length = 0;
-      for (const e of w.entities.values()) { if (Math.abs(e.x - px) > range || Math.abs(e.z - pz) > range) continue; (by[e.type] ||= []).push(e); let s = 0, b = 0; for (const [a, c, d] of [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 0, 0]]) { const l = w.lightAt(e.x + a, e.y + c, e.z + d); s = Math.max(s, l >> 4); b = Math.max(b, l & 15); } e.light = [s / 15, b / 15]; e.mat ||= new THREE.Matrix4(); orient(e, e.mat); }
+      for (const e of w.entities.values()) { if (Math.abs(e.x - px) > range || Math.abs(e.z - pz) > range) continue; (by[e.type] ||= []).push(e); let s = 0, b = 0; for (const [a, c, d] of [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 0, 0]]) { const l = w.lightAt(e.x + a, e.y + c, e.z + d); s = Math.max(s, l >> 4); b = Math.max(b, l & 15); } e.light = [s / 15, b / 15]; e.mat ||= new THREE.Matrix4(); orient(e, e.mat); if (e.type === 'steam_pipe') { e.arms = links(w, e); e.mat.makeTranslation(e.x + 0.5, e.y + 0.5, e.z + 0.5); } }
       this.fresh = true;
     }
     const carts = by.cart ||= []; carts.length = 0; for (const e of by.rail || []) if (e.cart) carts.push(e.cart); by.cargo = carts; for (const e of by.rail || []) if (e.cart) this.seat(e, e.cart, dt);

@@ -26,13 +26,50 @@ export function sfx(name, dist = 0) { if (!ac || !S[name] || dist > 24) return; 
 // 오르골 같은 배경음악: 다섯 음으로 천천히 이어진다
 // 종틀의 두 소리: 0은 기준음, 1은 어긋난 음
 export function note(kind, g) { if (ac) tone(kind ? 494 : 523, 0.5, g, 'sine', kind ? 490 : 522); }
-export const mood = { quiet: false, night: 0, boss: false };
+export const mood = { quiet: false, night: 0, boss: false, region: 'mul', healed: false, deep: false };
+// 지역마다 음계, 빠르기, 악기가 다르다. 넷째 마디마다 딸깍의 자장가 가락(LULL)이 그 지역의 음계로 돌아온다
+const C5 = [262, 294, 330, 392, 440, 523, 587, 659], LULL = [4, 3, 2, 3, 1, null, 0, null];
+export const SONGS = {
+  mul: { day: C5, dark: [220, 262, 294, 330, 392, 440, 523, 587], gap: 0.62, fill: 0.62, voice: 'box', roots: [0, 3, 4, 2] },
+  baram: { day: [294, 330, 370, 440, 494, 587, 659, 740], dark: [247, 294, 330, 370, 440, 494, 587, 659], gap: 0.44, fill: 0.7, voice: 'pipe', roots: [0, 4, 1, 3] },
+  soe: { day: [220, 247, 262, 330, 349, 440, 494, 523], dark: [220, 247, 262, 330, 349, 440, 494, 523], gap: 0.78, fill: 0.45, voice: 'iron', roots: [0, 0, 4, 1] },
+  noon: { day: [294, 330, 349, 440, 466, 587, 659, 698], dark: [294, 330, 349, 440, 466, 587, 659, 698], gap: 0.5, fill: 0.6, voice: 'pluck', roots: [0, 3, 4, 1], beat: 3, tick: true },
+  salt: { day: [262, 294, 392, 440, 523, 587, 784, 880], dark: [262, 294, 392, 440, 523, 587, 784, 880], gap: 1.05, fill: 0.3, voice: 'glass', roots: [0, 2, 0, 3] },
+  axle: { day: [196, 233, 262, 294, 349, 392, 466, 523], dark: [196, 233, 262, 294, 349, 392, 466, 523], gap: 0.9, fill: 0.36, voice: 'iron', roots: [0, 0, 3, 1] },
+};
+const VOICE = {
+  box: (f, t) => { tone(f * 2, 1.6, 0.1, 'sine', f * 2, t, musicGain); tone(f * 6, 0.3, 0.012, 'sine', f * 6, t, musicGain); },
+  pipe: (f, t) => { tone(f * 2, 0.75, 0.06, 'triangle', f * 2.012, t, musicGain); tone(f * 2, 0.9, 0.035, 'sine', f * 1.994, t + 0.03, musicGain); tone(f * 4, 0.4, 0.012, 'sine', f * 4, t, musicGain); },
+  iron: (f, t) => { tone(f, 2.4, 0.1, 'sine', f * 0.998, t, musicGain); tone(f * 2.76, 1.2, 0.028, 'sine', f * 2.75, t, musicGain); tone(f * 5.4, 0.5, 0.01, 'sine', f * 5.4, t, musicGain); },
+  pluck: (f, t) => { tone(f * 2, 0.42, 0.1, 'triangle', f * 2, t, musicGain); tone(f * 4, 0.16, 0.025, 'square', f * 4, t, musicGain); },
+  glass: (f, t) => { tone(f * 2, 3.4, 0.07, 'sine', f * 2, t, musicGain); tone(f * 4.02, 2.2, 0.018, 'sine', f * 4.02, t, musicGain); },
+};
 function music() {
-  const day = [262, 294, 330, 392, 440, 523, 587, 659], dark = [220, 262, 294, 330, 392, 440, 523]; let bar = 0;
+  let bar = 0;
   const play = () => { if (document.hidden || mood.quiet && !mood.boss) { setTimeout(play, 1500); return; }
-    const sc = mood.night > 0.5 || mood.boss ? dark : day, root = sc[[0, 3, 4, 2][bar % 4] % sc.length] / 2, gap = mood.boss ? 0.24 : 0.62;
-    tone(root, gap * 7, 0.12, 'sine', root, 0, musicGain); tone(root * 1.5, gap * 7, 0.05, 'triangle', root * 1.5, 0, musicGain); let i = (Math.random() * sc.length) | 0;
-    for (let k = 0; k < 8; k++) { if (mood.boss) tone(root / 2, 0.2, 0.2, 'sawtooth', root / 2, k * gap, musicGain); if (Math.random() < 0.62) { i = Math.max(0, Math.min(sc.length - 1, i + ((Math.random() * 5) | 0) - 2)); tone(sc[i] * 2, 1.6, 0.1, 'sine', sc[i] * 2, k * gap, musicGain); tone(sc[i] * 6, 0.3, 0.012, 'sine', sc[i] * 6, k * gap, musicGain); } }
-    bar++; setTimeout(play, gap * 8000); };
+    const S0 = SONGS[mood.region] || SONGS.mul, sc = mood.healed ? S0.day : mood.night > 0.5 || mood.boss ? S0.dark : S0.day, n = S0.beat ? S0.beat * 3 : 8, gap = mood.boss ? 0.24 : S0.gap, root = sc[S0.roots[bar % 4]] / 2, v = VOICE[S0.voice], lull = !mood.boss && bar % 4 === 3;
+    tone(root, gap * (n - 1), 0.12, 'sine', root, 0, musicGain); tone(root * 1.5, gap * (n - 1), 0.05, 'triangle', root * 1.5, 0, musicGain); if (mood.region === 'axle') tone(root / 2, gap * n, 0.12, 'sine', root / 2, 0, musicGain); let i = (Math.random() * sc.length) | 0;
+    for (let k = 0; k < n; k++) {
+      if (mood.boss) tone(root / 2, 0.2, 0.2, 'sawtooth', root / 2, k * gap, musicGain);
+      if (S0.tick && !mood.boss) tone(k % 3 ? 1900 : 1400, 0.03, k % 3 ? 0.02 : 0.035, 'triangle', 1100, k * gap, musicGain);
+      if (lull) { const q = LULL[k % 8]; if (q !== null && k < 8) v(sc[q], k * gap); } else if (Math.random() < (S0.beat && k % 3 === 0 ? 0.9 : S0.fill)) { i = Math.max(0, Math.min(sc.length - 1, i + ((Math.random() * 5) | 0) - 2)); v(sc[i], k * gap); }
+    }
+    bar++; setTimeout(play, gap * n * 1000); };
   play();
+}
+// ---- 주변 소리: 바람과 물은 잡음 하나를 걸러 내고, 새와 벌레와 쇳소리는 가끔 하나씩
+const AIR = { mul: [420, 0.035], baram: [620, 0.13], soe: [170, 0.1], noon: [240, 0.03], salt: [900, 0.02], axle: [110, 0.12] };
+let air, airT = 0, oneT = 4;
+export function ambience(dt) {
+  if (!ac) return; if (!air) { const n = ac.createBufferSource(), l = ac.createBiquadFilter(), a = ac.createGain(); n.buffer = noise; n.loop = true; l.type = 'lowpass'; l.Q.value = 0.8; a.gain.value = 0; n.connect(l).connect(a).connect(master); n.start(); air = { l, a }; }
+  airT += dt; const [f, g] = AIR[mood.region] || AIR.mul, gust = 0.65 + 0.35 * Math.sin(airT * 0.7) * Math.sin(airT * 0.23 + 1), q = mood.quiet ? 0.25 : 1, now = ac.currentTime;
+  air.a.gain.setTargetAtTime(document.hidden ? 0 : g * gust * q * (mood.deep ? 0.4 : 1), now, 0.6); air.l.frequency.setTargetAtTime(f * (0.7 + gust * 0.5) * (mood.deep ? 0.4 : 1), now, 0.6);
+  if ((oneT -= dt) > 0 || mood.quiet || document.hidden) return; oneT = 3 + Math.random() * 7; const R = mood.region, r = Math.random();
+  if (mood.deep) { if (r < 0.5) tone(1500 + r * 900, 0.12, 0.035, 'sine', 700); return; } // 물방울
+  if (R === 'mul' && mood.night < 0.5) for (let k = 0, m = 2 + (r * 4 | 0); k < m; k++) tone(2300 + r * 900 + (k & 1) * 300, 0.09, 0.022, 'sine', 2900 + r * 700, k * 0.13);
+  else if (R === 'mul') for (let k = 0; k < 5; k++) tone(4100, 0.04, 0.012, 'triangle', 4000, k * 0.07);
+  else if (R === 'baram') { if (r < 0.5) hiss(1.6, 0.07, 500, 0.8, 'bandpass', 1300); else for (let k = 0; k < 3; k++) tone(1250 - k * 130, 0.22, 0.016, 'sine', 1050 - k * 130, k * 0.26); }
+  else if (R === 'soe') { tone(180 + r * 160, 1.4, 0.05, 'sine', 170 + r * 150); tone((180 + r * 160) * 2.76, 0.6, 0.02, 'sine', 480); if (r > 0.6) hiss(0.5, 0.05, 1400, 3, 'bandpass', 700); }
+  else if (R === 'noon') { if (r < 0.4) { tone(196, 1.8, 0.035, 'sine', 195); tone(392, 1.2, 0.015, 'sine', 391); } else hiss(0.9, 0.03, 2200, 1, 'bandpass', 900); }
+  else if (R === 'axle') { tone(58 + r * 20, 2.4, 0.1, 'sine', 44); if (r < 0.4) tone(330, 0.5, 0.02, 'triangle', 240, 0.3); }
 }

@@ -16,7 +16,7 @@ import { Inventory } from './inventory.js';
 import { Player, xpFor } from './player.js';
 import { Mobs } from './mobs.js';
 import { blockHeight, hits } from './physics.js';
-import { sfx, mood } from '../ui/audio.js';
+import { sfx, mood, ambience } from '../ui/audio.js';
 
 const KEY = 'gears.save.v1', DAY = 1080;
 export const HAS_UI = { chest: 1, furnace: 1, millstone: 1, press: 1, assembler: 1, drill: 1, steam_engine: 1, trade_box: 1, sorter: 1, signpost: 1, lockbox: 1, crusher: 1, sunfire: 1, bellframe: 1, depot: 1, sunlamp: 1 };
@@ -266,7 +266,7 @@ export class Game {
 
   update(dt, input) {
     this.input = input; this.time += dt; if (this.fresh) { this.fresh = false; this.emit('quest', {}); this.begin(); } if (flickering(this)) flicker(this, dt); else if (REGIONS[this.region].dusk && !this.flags.healed) dusk(this, dt, REGIONS[this.region].dusk); else { this.world.wind = 1; this.clock = (this.clock + dt / DAY) % 1; } this.cool -= dt; this.swing = Math.max(0, this.swing - dt * 4.2); this.shake = Math.max(0, this.shake - dt * 1.6); this.factory.bonus = 1 + this.player.stats.frame * 0.04;
-    const p = this.player, was = this.night; this.night = this.sky.night > 0.6; if (was && !this.night) this.bark('아침', 60); mood.night = this.sky.night; mood.quiet = this.region === 'salt' || !!this.quietAxle; mood.boss = this.mobs.list.some(m => m.t.boss && !m.dead);
+    const p = this.player, was = this.night; this.night = this.sky.night > 0.6; if (was && !this.night) this.bark('아침', 60); mood.night = this.sky.night; mood.quiet = (this.region === 'salt' && !this.flags.salt) || !!this.quietAxle; mood.region = this.region; mood.healed = !!this.flags.healed; mood.deep = this.region !== 'axle' && this.world.lightAt(p.x, p.y + 1.5, p.z) >> 4 < 2; ambience(dt); mood.boss = this.mobs.list.some(m => m.t.boss && !m.dead);
     this.air(dt); if (p.ride) rideStep(this, dt); else p.update(dt, input); if (input.fire) this.primary(dt, input.fireNew); else this.mining = null; if (input.useNew) this.secondary(true); else if (input.use && (this.useT = (this.useT || 0) - dt) <= 0) { this.useT = 0.22; const it = this.inv.item; if (it?.block || it?.machine === 'belt' || it?.machine === 'shaft' || it?.machine === 'rail' || it?.machine === 'steam_pipe') { const { hit } = this.target(5); if (hit && hit.id !== B.altar) this.place(hit, it); } } if (input.useNew) this.useT = 0.4;
     this.world.sun = this.region === 'salt' || this.sky.night < 0.3 ? 1 : 0; this.factory.update(dt); this.mobs.update(dt); this.updateDrops(dt);
     for (const g of this.growing) g.t -= dt; if (this.growing.some(g => g.t <= 0)) this.growing = this.growing.filter(g => { if (g.t > 0) return true; if (this.world.get(g.x, g.y, g.z) === B.sprout) this.world.set(g.x, g.y, g.z, g.id); return false; });

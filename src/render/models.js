@@ -7,7 +7,7 @@ import { MACHINES } from '../data/machines.js';
 //   기계: 1칸 크기, 가운데가 원점, 앞은 +X, 회전축은 X.  캐릭터: 발밑이 원점, 앞은 +Z.
 export const MODEL_FILES = [
   // 손에 드는 것: held_hand는 오른손과 팔뚝, 나머지는 held_<물건 이름>. 쥐는 자리가 원점, 위가 +Y, 팔꿈치는 +Z
-  'held_hand', 'held_wrench', 'held_wood_pick', 'held_copper_pick', 'held_iron_pick', 'held_brass_pick', 'held_copper_axe', 'held_iron_axe', 'held_wood_sword', 'held_copper_sword', 'held_iron_sword', 'held_brass_sword', 'held_steam_gun', 'held_big_hammer', 'held_hour_lance',
+  'held_hand', 'held_wrench', 'held_wood_pick', 'held_copper_pick', 'held_iron_pick', 'held_brass_pick', 'held_copper_axe', 'held_iron_axe', 'held_wood_sword', 'held_copper_sword', 'held_iron_sword', 'held_brass_sword', 'held_steam_gun',
   'shaft', 'cog', 'big_cog', 'gearbox', 'crank', 'waterwheel', 'windmill', 'steam_engine', 'belt', 'chest', 'funnel', 'splitter', 'sorter', 'lift', 'trade_box', 'furnace', 'millstone', 'press', 'drill', 'assembler', 'turret',
   'player', 'npc_miller', 'npc_smith', 'npc_kid', 'ttalkkak', 'hollow', 'rustbug', 'boiler', 'sheep', 'boss',
   'npc_narae', 'npc_hansol', 'npc_duri', 'npc_courier', 'sailor', 'sail',
@@ -21,7 +21,7 @@ export const MODEL_FILES = [
   'npc_dodam', 'listen_chair', 'firstbell',
 ];
 // 1막에서 바로 쓰는 것. 새로 시작하면 이것만 받고 들어가고, 나머지는 노는 동안 받는다
-export const FIRST_MODELS = MODEL_FILES.filter(k => /^held_(?!hour)/.test(k) || ['shaft', 'cog', 'big_cog', 'gearbox', 'crank', 'waterwheel', 'belt', 'chest', 'funnel', 'splitter', 'trade_box', 'furnace', 'millstone', 'press', 'drill', 'assembler', 'turret', 'winder', 'signpost', 'player', 'npc_miller', 'npc_smith', 'npc_kid', 'ttalkkak', 'hollow', 'rustbug', 'boiler', 'sheep', 'boss'].includes(k));
+export const FIRST_MODELS = MODEL_FILES.filter(k => /^held_/.test(k) || ['shaft', 'cog', 'big_cog', 'gearbox', 'crank', 'waterwheel', 'belt', 'chest', 'funnel', 'splitter', 'trade_box', 'furnace', 'millstone', 'press', 'drill', 'assembler', 'turret', 'winder', 'signpost', 'player', 'npc_miller', 'npc_smith', 'npc_kid', 'ttalkkak', 'hollow', 'rustbug', 'boiler', 'sheep', 'boss'].includes(k));
 const V = (...a) => new THREE.Vector3(...a), M = () => new THREE.Matrix4();
 export const C = { wood: '#a8784a', woodD: '#7a5230', woodL: '#c89a66', stone: '#8b9093', stoneD: '#666b70', stoneL: '#a9aeb0', brass: '#d9a546', brassL: '#f2cb72', brassD: '#94672a', copper: '#cf7548', copperD: '#8d4a2c', iron: '#8e979d', ironD: '#565e65', ironL: '#c3cbd0', dark: '#2b2d31', teal: '#6fd8c8', glow: '#ffb84a', cloth: '#e9dcc0', red: '#b8433a' };
 

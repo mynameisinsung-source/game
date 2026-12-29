@@ -1,0 +1,107 @@
+// 시작점: 그리기 준비, 시점, 매 프레임 흐름
+import * as THREE from 'three';
+import { buildTiles, TILE, TILE_CANVAS } from './render/textures.js';
+import { shared } from './render/materials.js';
+import { Terrain } from './render/terrain.js';
+import { buildIcons, itemMesh } from './render/icons.js';
+import { MachineView, ItemView, Particles, Sky, Puppet, loadModels } from './render/view.js';
+import { MACHINE_MODELS, orient, C as COL, Build } from './render/models.js';
+import { Game, readSave, clearSave } from './game/game.js';
+import { MACHINES } from './data/machines.js';
+import { BLOCKS } from './data/blocks.js';
+import { ITEMS } from './data/items.js';
+import { UI } from './ui/ui.js';
+import { Input } from './ui/input.js';
+import { startAudio, setVolume, vol } from './ui/audio.js';
+import { hits } from './game/physics.js';
+
+const $ = id => document.getElementById(id), cv = $('view'), input = new Input(cv), mobile = input.touch;
+const settings = { view: mobile ? 4 : 6, sens: 1, sfx: 0.7, music: 0.45, shadow: !mobile, third: false };
+try { Object.assign(settings, JSON.parse(localStorage.getItem('gears.settings') || '{}')); } catch { /* 기본값 사용 */ }
+const keep = () => { try { localStorage.setItem('gears.settings', JSON.stringify(settings)); } catch { /* 무시 */ } };
+const progress = r => { $('load').firstElementChild.style.width = `${r * 100}%`; }, tick = () => new Promise(r => setTimeout(r, 0));
+
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: !mobile, powerPreference: 'high-performance' }); } catch { $('load').outerHTML = '<p>이 브라우저에서는 3D 화면(WebGL)을 켤 수 없습니다. 크롬이나 사파리 최신 버전에서 열어 주세요.</p>'; throw new Error('WebGL을 쓸 수 없음'); }
+renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.05; renderer.shadowMap.enabled = settings.shadow; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.autoClear = false; renderer.info.autoReset = false;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(75, 1, 0.08, 900), hand = new THREE.Scene(), handCam = new THREE.PerspectiveCamera(60, 1, 0.01, 10);
+const hemi2 = new THREE.HemisphereLight('#fff', '#8a7a6a', 2), sun2 = new THREE.DirectionalLight('#fff4e0', 2.2); sun2.position.set(-1, 2, 2); hand.add(hemi2, sun2);
+let scale = mobile ? Math.min(1.5, devicePixelRatio) : Math.min(2, devicePixelRatio);
+const resize = () => { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(scale); renderer.setSize(w, h, false); camera.aspect = handCam.aspect = w / h; camera.fov = w < h ? 86 : 74; camera.updateProjectionMatrix(); handCam.updateProjectionMatrix(); }; addEventListener('resize', resize); resize();
+
+// ---- 준비
+progress(0.05); await tick();
+shared.uTiles.value = await buildTiles(); await loadModels(); progress(0.15); await tick(); buildIcons(renderer); progress(0.25); await tick();
+const sky = new Sky(scene, settings.shadow), particles = new Particles(scene), save = readSave(), game = new Game({ scene, sky, particles }); game.settings = settings;
+const pal = {}; game.palette = b => pal[b.key] ??= (() => { const t = TILE_CANVAS[TILE[b.tiles.side]].getContext('2d').getImageData(0, 0, 32, 32).data, o = []; for (let i = 0; i < 40 && o.length < 5; i++) { const j = ((i * 397) % 1024) * 4; if (t[j + 3] > 100) o.push(`rgb(${t[j]},${t[j + 1]},${t[j + 2]})`); } return o; })();
+game.start(save, r => progress(0.25 + r * 0.3)); progress(0.6); await tick();
+const terrain = new Terrain(scene, game.world), machines = new MachineView(scene, game.world), items = new ItemView(scene), body = new Puppet(scene, 'player'); terrain.radius = settings.view;
+for (let left = 1, i = 0; left > 0 && i < 60; i++) { left = terrain.update(game.player.x, game.player.z, 40); progress(Math.min(0.99, 0.62 + i * 0.02)); await tick(); }
+
+// ---- 화면 상태
+let playing = false, busy = false;
+const ui = new UI({
+  settings, touch: () => input.touch, select: i => { game.inv.sel = i; game.rot = 0; game.emit('inv', {}); }, action: a => act(a),
+  busy: b => { busy = b; document.body.classList.toggle('busy', b); input.active = playing && !b; if (b) document.exitPointerLock?.(); else if (playing) input.lock(); },
+}); ui.attach(game); setVol();
+function setVol() { vol.sfx = settings.sfx; vol.music = settings.music; setVolume(); input.sens = settings.sens; }
+$('panel').addEventListener('input', e => { const k = e.target.dataset.set; if (!k) return; settings[k] = e.target.type === 'checkbox' ? e.target.checked : +e.target.value; keep(); setVol(); terrain.radius = settings.view; if (k === 'shadow') { renderer.shadowMap.enabled = settings.shadow; sky.setShadows(settings.shadow); scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); } });
+function act(a, x) {
+  if (a === 'wake') { startAudio(); return; } if (a === 'touchmode') { $('touch').hidden = !playing; return; } if (!playing) return;
+  if (a === 'next') { if (ui.dlg) { input.keys.Space = false; ui.advance(); } return; } if (a === 'nolock') { ui.toast('마우스를 잠글 수 없는 화면이라, 움직이는 대로 둘러봅니다'); return; }
+  if (a === 'unlock') { if (!ui.busy && !document.hidden) ui.show('menu'); return; }
+  if (a === 'esc') { if (ui.dlg) return; if (ui.open) ui.close(); else if (!input.locked) ui.show('menu'); return; } if (ui.dlg) return;
+  const tab = { bag: 'craft', stats: 'stats', journal: 'journal' }[a]; if (tab) { if (ui.open === 'bag' && (a === 'bag' || ui.tab === tab)) ui.close(); else if (!ui.open || ui.open === 'bag') { ui.tab = tab; ui.show('bag'); } else ui.close(); return; }
+  if (a === 'menu') { ui.open === 'menu' ? ui.close() : ui.show('menu'); return; } if (ui.busy) return;
+  if (a === 'cam') { settings.third = !settings.third; keep(); game.bark('3인칭전환', 600); } else if (a === 'rot') { game.rot = (game.rot + 1) % 12; } else if (a === 'drop') game.dropHeld(); else if (a === 'ring') game.ring(); else if (a === 'slot' || a === 'wheel') { game.inv.sel = a === 'slot' ? x : (game.inv.sel + x + 9) % 9; game.rot = 0; game.emit('inv', {}); }
+}
+input.on = act;
+
+// ---- 손에 든 물건
+const armGeo = new Build().box(0, 0, 0, 0.12, 0.6, 0.12, '#3f7f7c').box(0, 0.35, 0, 0.115, 0.13, 0.115, '#8a5a34').geo(), armMat = new THREE.MeshLambertMaterial({ vertexColors: true }), arm = new THREE.Mesh(armGeo, armMat), view = new THREE.Group(), grip = new THREE.Group(); hand.add(view); view.add(arm, grip); arm.position.set(0.06, -0.3, 0.12); arm.rotation.set(-0.9, 0, 0.15); let heldKey, sway = { x: 0, y: 0 };
+const bodyGrip = new THREE.Group(); bodyGrip.position.set(0, -0.55, 0.08); body.parts.armR?.add(bodyGrip);
+function hold(k) {
+  if (k === heldKey) return; heldKey = k; grip.clear(); bodyGrip.clear(); if (!k) return; const a = itemMesh(k), b = itemMesh(k), it = ITEMS[k]; grip.add(a); bodyGrip.add(b);
+  if (a.userData.block) { a.scale.multiplyScalar(0.24); a.position.set(-0.05, 0.05, -0.12); a.rotation.set(0.1, 0.7, 0); b.scale.multiplyScalar(0.3); b.position.set(0, 0, 0.2); }
+  else { const tool = it.tool || it.sword || it.key === 'wrench'; a.scale.setScalar(tool ? 0.44 : 0.28); if (tool) { a.position.set(0, 0.12, -0.12); a.rotation.set(-0.15, -1.15, 0.25); } else if (it.gun) { a.scale.setScalar(0.5); a.position.set(-0.02, 0.1, -0.2); a.rotation.set(0, 1.45, 0); } else { a.position.set(-0.05, 0.08, -0.1); a.rotation.set(0, -0.5, 0); } b.scale.setScalar(tool ? 0.95 : it.gun ? 0.7 : 0.4); b.rotation.set(it.gun ? 0 : 0.9, -Math.PI / 2, 0); b.position.set(0, it.gun ? 0 : 0.05, tool ? 0.35 : 0.15); }
+}
+// ---- 놓을 자리 미리보기
+const wire = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: '#10201f', transparent: true, opacity: 0.75 })), ghost = new THREE.Group(), gMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.42, depthWrite: false }), arrow = new THREE.Mesh(new Build().box(0.25, 0, 0, 0.9, 0.06, 0.12, '#fff').box(0.62, 0, 0.12, 0.42, 0.06, 0.12, '#fff', 0, 0.78).box(0.62, 0, -0.12, 0.42, 0.06, 0.12, '#fff', 0, -0.78).geo(), new THREE.MeshBasicMaterial({ color: '#ffe14a', depthTest: false, transparent: true })); arrow.renderOrder = 20; scene.add(wire, ghost, arrow); let gk;
+function preview() {
+  const { hit, who } = game.target(5), it = game.inv.item; wire.visible = !!hit && !who; if (hit) { const cross = BLOCKS[hit.id].kind === 'cross'; wire.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5); wire.scale.setScalar(cross ? 0.85 : 1); } ghost.visible = arrow.visible = false; if (!hit || who || !it?.machine) return; const s = game.plan(hit, it); if (!s) return;
+  if (gk !== it.machine) { gk = it.machine; ghost.clear(); for (const p of MACHINE_MODELS[gk]) { const m = new THREE.Mesh(p.geo ??= p.g.geo(), gMat); m.matrixAutoUpdate = false; p.a?.({ angle: 0, rpm: 0, x: 0, y: 0, z: 0, burn: 0, aim: 0 }, 0, m.matrix); ghost.add(m); } }
+  const e = { type: gk, x: s.x, y: s.y, z: s.z, d: s.d, axis: s.d >> 1 }; ghost.matrixAutoUpdate = false; orient(e, ghost.matrix); gMat.color.set(s.ok ? '#9ff0dc' : '#ff6a5a'); ghost.visible = true; if (MACHINES[gk].place === 'face') { arrow.visible = true; arrow.matrixAutoUpdate = false; orient(e, arrow.matrix); arrow.matrix.elements[13] += 0.65; }
+}
+
+// ---- 시점
+const head = new THREE.Vector3(), dir = new THREE.Vector3(), right = new THREE.Vector3(), v3 = new THREE.Vector3(); let smoothY = game.player.y;
+function placeCamera(dt) {
+  const p = game.player, cp = Math.cos(p.pitch); dir.set(Math.sin(p.yaw) * cp, Math.sin(p.pitch), Math.cos(p.yaw) * cp); right.set(-Math.cos(p.yaw), 0, Math.sin(p.yaw)); smoothY += (p.y - smoothY) * (Math.abs(p.y - smoothY) > 1.4 ? 1 : Math.min(1, dt * 16)); head.set(p.x, smoothY + (input.sneak ? 1.42 : p.eye), p.z); let back = 0;
+  if (settings.third) { head.addScaledVector(right, hits(game.world, p.x + right.x * 0.5, p.y + 1.2, p.z + right.z * 0.5, 0.12, 0.3) ? 0 : 0.45); back = 4; const h = game.world.raycast(head, { x: -dir.x || 1e-6, y: -dir.y || 1e-6, z: -dir.z || 1e-6 }, 4.3, id => id && BLOCKS[id].solid); if (h) back = Math.max(0.3, h.t - 0.3); camera.position.copy(head).addScaledVector(dir, -back); if (game.world.raycast(camera.position, dir, 0.01, id => BLOCKS[id].solid)) camera.position.y += 0.2; }
+  else { const w = p.ground ? Math.sin(p.bob * 3) * 0.035 * Math.min(1, Math.hypot(p.vx, p.vz) / 4) : 0; camera.position.copy(head); camera.position.y += w; }
+  if (p.dead) camera.position.y -= Math.min(1.1, p.dead * 1.4); if (game.shake > 0) camera.position.add(v3.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(game.shake * 0.25)); camera.lookAt(v3.copy(camera.position).add(dir)); game.ray = { o: { x: head.x, y: head.y, z: head.z }, v: { x: dir.x, y: dir.y, z: dir.z } };
+}
+const demo = { a: 2.2 };
+function frame(dt) {
+  shared.uTime.value += dt; const p = game.player; input.poll();
+  if (playing) {
+    if (input.active && !p.dead) { const s = 0.0022 * input.sens; p.yaw -= input.dx * s; p.pitch = Math.max(-1.55, Math.min(1.55, p.pitch - input.dy * s)); }
+    if (!busy || ui.open === 'machine' || p.dead) { placeCamera(0); game.update(dt, input); } input.clear(); placeCamera(dt); hold(game.inv.held?.k);
+    preview(); body.root.visible = settings.third || p.dead > 0; if (body.root.visible) body.pose(dt, game.world, { x: p.x, y: smoothY, z: p.z, yaw: p.yaw, speed: Math.hypot(p.vx, p.vz), attack: game.swing > 0 ? 1 - game.swing : 0, pitch: p.pitch, dead: p.dead, air: !p.ground, flash: p.flash * 0.5 });
+  } else { demo.a += dt * 0.03; game.factory.update(dt); const cx = 112, cz = 96; camera.position.set(cx + Math.sin(demo.a) * 26, 36, cz + Math.cos(demo.a) * 26); camera.lookAt(cx - 3, 25, cz); body.root.visible = false; wire.visible = ghost.visible = arrow.visible = false; for (const n of [...game.mobs.npcs, game.mobs.pal]) n.p.pose(dt, game.world, { ...n, speed: 0 }); }
+  const c = camera.position, far = settings.view * 16; terrain.update(c.x, c.z, mobile ? 5 : 7); machines.update(dt, shared.uTime.value, c.x, c.z, far); items.update(game.world, game.drops, camera, shared.uTime.value, sky.day, 40); particles.day = sky.day; particles.update(dt);
+  const under = BLOCKS[game.world.get(Math.floor(c.x), Math.floor(c.y + 0.12), Math.floor(c.z))].kind === 'water'; sky.update(game.clock, c, far, under);
+  renderer.clear(); renderer.info.reset(); renderer.render(scene, camera);
+  if (playing && !settings.third && !p.dead) {
+    const l = game.world.lightAt(p.x, p.y + 1.4, p.z), li = Math.max((l >> 4) / 15 * sky.day, (l & 15) / 15 * 0.9, 0.08); hemi2.intensity = 2.1 * li; sun2.intensity = 2.2 * li; const s = game.swing > 0 ? Math.sin((1 - game.swing) * Math.PI) : 0, b = Math.sin(p.bob * 3) * 0.012, tall = innerWidth < innerHeight, x = tall ? 0.17 : 0.42; view.scale.setScalar(tall ? 0.72 : 1); sway.x += (-input.dx * 0.0004 - sway.x) * 0.1; view.position.set(x - s * 0.16, -0.36 + Math.abs(b) - s * 0.02, -0.72 - s * 0.12); view.rotation.set(-s * 0.95, s * 0.35, 0); renderer.clearDepth(); renderer.render(hand, handCam);
+  }
+  if (playing) ui.frame(dt, camera, v3);
+}
+// 느리면 해상도를 스스로 낮춘다
+let last = performance.now(), slow = 0, fps = 60; const loop = now => { requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; const dt = Math.min(0.05, raw); if (document.hidden) return; fps += (1 / Math.max(raw, 0.001) - fps) * 0.05; if (playing && raw < 0.3 && fps < 32) { slow += raw; if (slow > 4 && scale > 0.75) { scale *= 0.8; slow = 0; resize(); } } else slow = 0; frame(dt); }; requestAnimationFrame(loop);
+addEventListener('visibilitychange', () => { if (document.hidden && playing) game.save(); }); addEventListener('pagehide', () => { if (playing) game.save(); });
+
+// ---- 첫 화면
+progress(1); $('load').hidden = true; $('starts').hidden = false; $('starts').innerHTML = `${save ? '<button class="go" data-s="go">이어하기</button><button data-s="new">새로 시작</button>' : '<button class="go" data-s="go">시작하기</button>'}<p>${input.touch ? '가로 화면이 더 편합니다. 이어폰을 권합니다.' : '키보드와 마우스로 합니다. 이어폰을 권합니다.'}</p>`;
+$('starts').addEventListener('click', e => { const s = e.target.dataset.s; if (!s) return; if (s === 'new') { clearSave(); location.reload(); return; } startAudio(); playing = true; $('title').hidden = true; $('hud').hidden = false; $('touch').hidden = !input.touch; input.active = true; input.lock(); if (!save) game.say([['', '세상의 하늘에는 덮개가 있다. 거대한 태엽이 덮개를 열면 낮, 닫으면 밤이 된다.'], ['', '그 태엽이, 풀리고 있다.'], ['', '떠돌이 수선공 이음. 스승이 남긴 맞춤쇠 하나를 들고, 편지 한 통에 불려 강가 마을 물레골에 닿았다.']]); });
+window.__g = { game, ui, input, settings, camera, terrain, renderer, scene, THREE, frame, get fps() { return fps; } };

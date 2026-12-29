@@ -1,0 +1,227 @@
+// 게임 규칙: 캐기·놓기·싸우기·퀘스트·저장. 화면 표시는 ui.js, 그리기는 main.js가 맡는다.
+import { World, idx, W, SOLID } from '../world/world.js';
+import { generate, PLACES } from '../world/worldgen.js';
+import { BLOCKS, B } from '../data/blocks.js';
+import { ITEMS } from '../data/items.js';
+import { MACHINES, DIR } from '../data/machines.js';
+import { QUESTS, SCENES, NPCS, HINTS, UPGRADE } from '../data/story.js';
+import { BARKS } from '../data/act1.js';
+import { Factory, newMachine, contents, accept, packMachine } from '../machines/logistics.js';
+import { isKinetic } from '../machines/kinetics.js';
+import { Inventory } from './inventory.js';
+import { Player, xpFor } from './player.js';
+import { Mobs } from './mobs.js';
+import { blockHeight, hits } from './physics.js';
+import { sfx, mood } from '../ui/audio.js';
+
+const KEY = 'gears.save.v1', DAY = 780;
+export const HAS_UI = { chest: 1, furnace: 1, millstone: 1, press: 1, assembler: 1, drill: 1, steam_engine: 1, trade_box: 1 };
+export const readSave = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+export const clearSave = () => { try { localStorage.removeItem(KEY); } catch { /* 저장소를 못 쓰는 환경 */ } };
+export const placePos = at => at === 'field' ? { x: 89, z: 110, name: '밀밭' } : NPCS[at] || PLACES[at] || PLACES.veins.find(v => v.b === at);
+
+export class Game {
+  constructor({ scene, sky, particles }) { Object.assign(this, { scene, sky, particles, listeners: {}, drops: [], dropId: 0, time: 0, clock: 0.36, shake: 0, flags: {}, qi: 0, prog: [], growing: [], rot: 0, mining: null, cool: 0, swing: 0, barkT: {}, done: false, stats: { made: 0, sold: 0 }, order: null }); }
+  on(e, f) { (this.listeners[e] ||= []).push(f); }
+  emit(e, d) { this.track(e, d); for (const f of this.listeners[e] || []) f(d); }
+  toast(t, c) { this.emit('toast', { t, c }); }
+  dist(o) { return Math.hypot(o.x - this.player.x, o.y - this.player.y, o.z - this.player.z); }
+  get quest() { return QUESTS[this.qi]; }
+
+  start(save, progress) {
+    const seed = save?.seed ?? ((Math.random() * 1e9) | 0); this.world = generate(new World(seed), progress); this.inv = new Inventory(); this.player = new Player(this); this.mobs = new Mobs(this);
+    const w = this.world, p = this.player;
+    this.factory = new Factory({ world: w, emit: (e, d) => this.emit(e, d), spill: (k, n, x, y, z) => this.drop(k, n, x, y, z, 0), shoot: e => this.turret(e) });
+    if (save) {
+      for (const [i, id] of save.edits) { w.blocks[i] = id; w.edits.set(i, id); }
+      for (const e of save.machines) { w.entities.set(idx(e.x, e.y, e.z), e); w.blocks[idx(e.x, e.y, e.z)] = B.entity; } w.version++; w.lightAll();
+      Object.assign(p, save.player); this.inv.slots = save.slots; this.inv.equip = save.equip; this.inv.sel = save.sel; Object.assign(this, { clock: save.clock, qi: save.qi, prog: save.prog, flags: save.flags, growing: save.growing, done: save.done, stats: save.stats, order: save.order });
+      this.growing.forEach(g => { if (typeof g.t !== 'number') g.t = 5; });
+    } else {
+      const s = PLACES.spawn; Object.assign(p, { x: s.x + 0.5, z: s.z + 0.2, y: w.top(s.x, s.z) + 1.01, yaw: Math.PI / 2 }); this.inv.add('wrench'); this.inv.add('bread', 2);
+      this.addMachine('millstone', 114, 22, 94, 1); this.prog = this.quest.goals.map(() => 0);
+    }
+    this.mobs.init(); if (this.flags.pal) Object.assign(this.mobs.pal, { x: p.x, y: p.y + 0.2, z: p.z + 1 }); this.factory.update(0.001);
+  }
+  save() {
+    const p = this.player, w = this.world; if (!w || p.dead) return false;
+    const data = { v: 1, seed: w.seed, edits: [...w.edits], machines: [...w.entities.values()].map(({ mat, light, ...e }) => packMachine(e)), slots: this.inv.slots, equip: this.inv.equip, sel: this.inv.sel, clock: this.clock, qi: this.qi, prog: this.prog, flags: this.flags, growing: this.growing, done: this.done, stats: this.stats, order: this.order,
+      player: { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, level: p.level, xp: p.xp, points: p.points, stats: p.stats, hp: p.hp, st: p.st, coin: p.coin, ammo: p.ammo } };
+    try { localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch { return false; }
+  }
+  addMachine(type, x, y, z, d) { const m = MACHINES[type]; return this.world.addEntity(newMachine(type, x, y, z, d, m.place === 'axis' ? d >> 1 : undefined)); }
+
+  // ---- 물건
+  drop(k, n, x, y, z, delay = 0.5) { if (n > 0) this.drops.push({ id: this.dropId++, k, n, x, y, z, vx: (Math.random() - 0.5) * 2, vy: 2.5, vz: (Math.random() - 0.5) * 2, r: 0.12, h: 0.25, bounce: true, t: -delay }); }
+  give(k, n = 1) { const left = this.inv.add(k, n); if (n - left) this.emit('collect', { k, n: n - left }); if (left) this.drop(k, left, this.player.x, this.player.y + 1, this.player.z, 2); this.emit('inv', {}); }
+  addCoin(n) { this.player.coin += n; if (n > 0) sfx('coin'); this.emit('coin', { n }); }
+  gainXp(n) { const p = this.player; p.xp += n; this.emit('xp', { n }); while (p.xp >= xpFor(p.level)) { p.xp -= xpFor(p.level); p.level++; p.points++; p.hp = p.maxHp; p.st = p.maxSt; sfx('level'); this.particles.burst(p.x, p.y + 1, p.z, 40, ['#ffd35c', '#7fe3d2', '#fff6d8'], 6, { glow: 1, g: 3 }); this.toast(`레벨 ${p.level}! 성장 점수를 얻었습니다`, 'level'); this.emit('level', {}); } }
+  updateDrops(dt) {
+    const p = this.player, w = this.world, mag = this.flags.pal ? 3.8 : 2.7;
+    this.drops = this.drops.filter(d => {
+      d.t += dt; if (d.t > 240) return false; const dx = p.x - d.x, dy = p.y + 0.7 - d.y, dz = p.z - d.z, l = Math.hypot(dx, dy, dz);
+      if (d.t > 0 && !p.dead && l < mag) { d.x += dx / l * dt * 9; d.y += dy / l * dt * 9; d.z += dz / l * dt * 9; if (l < 0.75) { const left = this.inv.add(d.k, d.n); if (left < d.n) { sfx('pick'); this.emit('collect', { k: d.k, n: d.n - left }); this.emit('inv', {}); } d.n = left; if (left) d.t = -2; return left > 0; } return true; }
+      const wet = BLOCKS[w.get(Math.floor(d.x), Math.floor(d.y + 0.2), Math.floor(d.z))].kind === 'water'; d.vy -= (wet ? -3 : 16) * dt; if (wet) d.vy = Math.min(d.vy * 0.95, 0.6); d.vx *= 1 - dt * 3; d.vz *= 1 - dt * 3;
+      const o = d.y; d.y += d.vy * dt; const bx = Math.floor(d.x), bz = Math.floor(d.z), by = Math.floor(d.y), h = blockHeight(w, bx, by, bz);
+      if (h && d.y < by + h) { d.y = Math.max(by + h, Math.min(o, by + h)); d.vy = 0; const e = w.entity(bx, by, bz); if (e && (e.type === 'belt' || e.type === 'trade_box') && d.t > 0 && accept(this.factory.ctx, e, d.k, e.d)) return --d.n > 0; }
+      const nx = d.x + d.vx * dt, nz = d.z + d.vz * dt; if (!blockHeight(w, Math.floor(nx), Math.floor(d.y + 0.05), Math.floor(nz))) { d.x = nx; d.z = nz; } return true;
+    });
+  }
+
+  // ---- 시선
+  eyePos() { const p = this.player; return { x: p.x, y: p.y + (this.input?.sneak ? 1.42 : p.eye), z: p.z }; }
+  look() { return this.ray || { o: this.eyePos(), v: { x: 0, y: 0, z: 1 } }; } // main이 카메라에 맞춰 ray를 채운다
+  target(max = 5) {
+    const { o, v } = this.look(), hit = this.world.raycast(o, v, max), who = this.mobs.pick(o, v, Math.min(max, hit ? hit.t : max)); return { hit, who };
+  }
+  // ---- 왼쪽 단추: 공격과 캐기
+  primary(dt, fresh) {
+    const p = this.player; if (p.dead) return; const it = this.inv.item, reach = it?.reach || 3.4;
+    if (it?.gun) { if (this.cool <= 0) this.fire(it); return; }
+    const { hit, who } = this.target(5);
+    if (who?.type === 'mob' && who.t < reach || (fresh && !hit) || (fresh && it?.sword)) { if (this.cool <= 0) this.strike(it, reach); this.mining = null; return; }
+    if (!hit) { this.mining = null; if (this.swing <= 0 && fresh) this.swing = 1; return; }
+    this.mine(hit, dt, it);
+  }
+  strike(it, reach) {
+    this.cool = it?.sword ? 0.42 : 0.5; this.swing = 1; sfx('swing'); const p = this.player, { v } = this.look(); let n = 0;
+    for (const m of this.mobs.list) {
+      if (m.dead) continue; const dx = m.x - p.x, dz = m.z - p.z, dy = m.y + m.h / 2 - p.y - 1.2, d = Math.hypot(dx, dz); if (d - m.r > reach || Math.abs(dy) > 2 + m.h / 2) continue; const dot = (dx * v.x + dz * v.z) / ((d || 1) * (Math.hypot(v.x, v.z) || 1)); if (dot < (it?.sword ? 0.45 : 0.75) && d > 0.8) continue; if (!it?.sword && n) break; n++;
+      const crit = Math.random() < 0.1 + p.stats.ear * 0.015, lv = this.inv.held?.lv || 0; this.mobs.damage(m, (it?.dmg || 3) * (1 + lv * 0.14) * p.dmgMul * (crit ? 1.8 : 1) * (0.9 + Math.random() * 0.2), dx / (d || 1), dz / (d || 1), crit);
+    }
+    if (n) this.bark('전투시작', 90);
+  }
+  fire(it) {
+    const p = this.player; if (p.ammo <= 0) { if (!this.inv.remove('sunstone', 1)) { this.cool = 0.5; sfx('bad'); this.toast('볕돌이 있어야 쏠 수 있습니다'); return; } p.ammo = 6; this.emit('inv', {}); }
+    p.ammo--; this.cool = 0.34; this.swing = 1; const { o, v } = this.look(), e = this.eyePos(), lv = this.inv.held.lv || 0; const h = this.world.raycast(o, v, 40), t = h ? Math.max(3, h.t) : 40; this.mobs.shoot(e.x + v.x * 0.6 - v.z * 0.15, e.y - 0.12 + v.y * 0.6, e.z + v.z * 0.6 + v.x * 0.15, o.x + v.x * t, o.y + v.y * t, o.z + v.z * t, 34, it.dmg * (1 + lv * 0.14) * p.dmgMul, false);
+  }
+  mine(h, dt, it) {
+    const b = BLOCKS[h.id], key = idx(h.x, h.y, h.z); if (!isFinite(b.hard)) { this.mining = null; return; }
+    if (this.mining?.key !== key) this.mining = { key, p: 0, x: h.x, y: h.y, z: h.z, tick: 0 };
+    let hard = b.hard, sp = 1; if (b.kind === 'entity') { hard = it?.key === 'wrench' ? 0.12 : 0.7; } else if (b.tool && it?.tool === b.tool) sp = it.speed; else if (b.tool === 'pick') sp = 0.32; if (b.vein && it?.tool === 'pick') hard = 5;
+    const m = this.mining; m.p += dt * sp * this.player.mineMul / hard; m.tick -= dt; if (m.tick <= 0) { m.tick = 0.24; sfx('dig'); this.swing = 1; if (b.kind !== 'entity') this.particles.burst(h.x + 0.5 + DIR[h.d][0] * 0.5, h.y + 0.5 + DIR[h.d][1] * 0.5, h.z + 0.5 + DIR[h.d][2] * 0.5, 3, this.colors(b), 2); }
+    if (m.p < 1) return; this.mining = null;
+    if (b.kind === 'entity') { this.breakMachine(this.world.entity(h.x, h.y, h.z)); return; }
+    const ok = b.tool !== 'pick' || (it?.tool === 'pick' && it.tier >= b.tier); if (!ok && b.tier > 1) this.toast(`더 좋은 곡괭이가 필요합니다 (${['', '나무', '구리', '쇠'][b.tier]} 이상)`);
+    this.harvest(h.x, h.y, h.z, ok);
+  }
+  colors(b) { return this.palette?.(b) || ['#888']; }
+  harvest(x, y, z, ok = true) {
+    const w = this.world, b = BLOCKS[w.get(x, y, z)]; sfx('breaks'); this.particles.burst(x + 0.5, y + 0.5, z + 0.5, 12, this.colors(b), 3); this.emit('broke', { k: b.key });
+    if (b.vein) { this.drop(b.drop, 2, x + 0.5, y + 1.1, z + 0.5, 0.1); return; }
+    if (ok && b.drop) this.drop(b.drop, b.key === 'wheat' || b.key === 'berry_bush' ? 1 + ((Math.random() * 2) | 0) : 1, x + 0.5, y + 0.3, z + 0.5, 0.15);
+    if (b.key === 'leaves') { const r = Math.random(); if (r < 0.06) this.drop('stick', 1, x + 0.5, y + 0.3, z + 0.5); else if (r < 0.1) this.drop('berry', 1, x + 0.5, y + 0.3, z + 0.5); }
+    if (b.regrow) { w.set(x, y, z, B.sprout); this.growing.push({ x, y, z, id: b.id, t: 50 + Math.random() * 40 }); } else w.set(x, y, z, 0);
+    const up = BLOCKS[w.get(x, y + 1, z)]; if (up.kind === 'cross') { if (up.drop && !up.regrow) this.drop(up.drop, 1, x + 0.5, y + 1.2, z + 0.5); w.set(x, y + 1, z, 0); } if (ok) this.gainXp(b.tier ? 1 : 0);
+  }
+  breakMachine(e, ruined = false) {
+    if (!e) return; for (const [k, n] of Object.entries(contents(e))) this.drop(k, n, e.x + 0.5, e.y + 0.6, e.z + 0.5, 0.2); this.world.removeEntity(e); sfx('machine', this.dist(e)); this.particles.burst(e.x + 0.5, e.y + 0.5, e.z + 0.5, 14, ['#a8784a', '#d9a546', '#565e65'], 3.5);
+    this.drop(e.type, 1, e.x + 0.5, e.y + 0.5, e.z + 0.5, 0.2); if (ruined) this.toast(`헛돌이가 ${MACHINES[e.type].name}을(를) 떼어 냈습니다!`, 'bad');
+  }
+  // ---- 오른쪽 단추: 쓰기와 놓기
+  secondary(fresh) {
+    const p = this.player; if (p.dead) return; const { hit, who } = this.target(5), it = this.inv.item, sneak = this.input?.sneak;
+    if (fresh && who?.type === 'npc') return this.talk(who.who); if (fresh && who?.type === 'pal') return this.pal();
+    if (hit && fresh) {
+      const e = hit.id === B.entity ? this.world.entity(hit.x, hit.y, hit.z) : null;
+      if (e && !sneak) {
+        if (it?.key === 'wrench') return this.turn(e);
+        if (e.type === 'crank') { this.swing = 1; sfx('machine'); e.wind = Math.min(20, (e.wind || 0) + 6); return; }
+        if (HAS_UI[e.type]) { this.emit('open', { e }); return; }
+        if ((e.type === 'belt' || e.type === 'splitter') && it && !it.machine && !it.bound) { if (accept(this.factory.ctx, e, it.key, e.d)) { this.inv.take(this.inv.sel, 1); this.swing = 1; sfx('place'); this.emit('inv', {}); } return; }
+      }
+      const b = BLOCKS[hit.id]; if (b.regrow && !sneak) { this.swing = 1; return this.harvest(hit.x, hit.y, hit.z); }
+      if (b.key === 'altar') return this.altar();
+      if (it?.block || it?.machine) return this.place(hit, it);
+    }
+    if (it?.food && fresh) this.eat(it); else if (it?.equip && fresh) this.wear(this.inv.sel);
+  }
+  turn(e) {
+    if (MACHINES[e.type].place === 'axis') { e.axis = (e.axis + 1) % 3; e.d = e.axis * 2; } else { const c = e.type === 'drill' ? [0, 4, 1, 5, 3] : [0, 4, 1, 5]; e.d = c[(c.indexOf(e.d) + 1) % c.length]; }
+    this.world.version++; this.swing = 1; sfx('ring'); this.particles.burst(e.x + 0.5, e.y + 0.9, e.z + 0.5, 5, ['#ffd35c'], 2, { glow: 1 });
+  }
+  // 놓일 자리와 방향 계산 (미리보기와 실제 놓기가 같이 쓴다)
+  plan(hit, it) {
+    const cross = BLOCKS[hit.id].kind === 'cross', o = cross ? [0, 0, 0] : DIR[hit.d], x = hit.x + o[0], y = hit.y + o[1], z = hit.z + o[2], { v } = this.look(), cur = BLOCKS[this.world.get(x, y, z)]; if (y < 1 || y > 62 || x < 1 || z < 1 || x > W - 2 || z > W - 2) return null;
+    let d = 0; const flat = Math.abs(v.x) > Math.abs(v.z) ? (v.x > 0 ? 0 : 1) : v.z > 0 ? 4 : 5;
+    if (it.machine) {
+      const near = this.world.entity(hit.x, hit.y, hit.z);
+      if (MACHINES[it.machine].place === 'axis') { let a = near && near.axis !== undefined ? near.axis : near && isKinetic(near.type) ? hit.d >> 1 : hit.d < 2 || hit.d > 3 ? hit.d >> 1 : flat >> 1; d = ((a + this.rot) % 3) * 2; }
+      else { const c = [0, 4, 1, 5]; d = c[(c.indexOf(near?.type === 'belt' && it.machine === 'belt' && hit.d >> 1 === near.d >> 1 ? near.d : flat) + this.rot) % 4]; if (it.machine === 'drill' && v.y < -0.85) d = 3; }
+    }
+    let ok = !cur.solid && (cur.kind !== 'water' || true); if (it.block && BLOCKS[it.block].kind === 'cross' && (!SOLID[this.world.get(x, y - 1, z)] || cur.kind === 'water')) ok = false;
+    if (ok && (it.machine || BLOCKS[it.block].solid)) { const P = this.player, t = it.machine === 'belt' ? 0.5 : 1, over = q => q.x + q.r > x && q.x - q.r < x + 1 && q.z + q.r > z && q.z - q.r < z + 1 && q.y < y + t - 0.01 && q.y + q.h > y; if (over(P) || this.mobs.list.some(m => !m.dead && over(m)) || this.mobs.npcs.some(over)) ok = false; }
+    return { x, y, z, d, ok };
+  }
+  place(hit, it) {
+    const s = this.plan(hit, it); if (!s) return; if (!s.ok) return; const w = this.world, was = w.get(s.x, s.y, s.z); this.swing = 1; if (it.machine) { if (was) w.set(s.x, s.y, s.z, 0); this.addMachine(it.machine, s.x, s.y, s.z, s.d); if (BLOCKS[was].kind === 'water') w.edits.set(idx(s.x, s.y, s.z), B.water); sfx('machine'); } else { w.set(s.x, s.y, s.z, it.block); sfx('place'); }
+    this.inv.take(this.inv.sel, 1); this.emit('place', { k: it.key }); this.emit('inv', {});
+  }
+  eat(it) { const p = this.player; if (p.hp >= p.maxHp && p.st >= p.maxSt) return; p.hp = Math.min(p.maxHp, p.hp + (it.food.hp || 0)); p.st = Math.min(p.maxSt, p.st + (it.food.st || 0)); this.inv.take(this.inv.sel, 1); sfx('eat'); this.swing = 1; this.emit('inv', {}); if (it.key === 'bread') this.bark('빵먹기', 120); }
+  wear(i) { const s = this.inv.slots[i]; if (!s) return; const slot = ITEMS[s.k].equip; const old = this.inv.equip[slot]; this.inv.equip[slot] = s; this.inv.slots[i] = old; sfx('machine'); this.emit('inv', {}); }
+  dropHeld(all = false) { const s = this.inv.held; if (!s) return; if (ITEMS[s.k].bound) { this.toast('맞춤쇠는 손에서 놓을 수 없습니다'); return; } const { v } = this.look(), p = this.player, k = s.k, n = this.inv.take(this.inv.sel, all ? s.n : 1); this.drop(k, n, p.x + v.x * 0.6, p.y + 1.2, p.z + v.z * 0.6, 1.2); Object.assign(this.drops.at(-1), { vx: v.x * 6, vz: v.z * 6, vy: 2 + v.y * 3 }); this.emit('inv', {}); }
+  // 울림: 딸깍이 내는 종소리. 둘레의 적을 밀고 멈춘다
+  ring() {
+    const p = this.player; if (p.dead) return; if (!this.flags.pal) { this.toast('아직 울림을 쓸 수 없습니다'); return; } if (p.ringCd > 0 || p.st < 30) { sfx('bad'); return; }
+    p.st -= 30; p.ringCd = 9; const R = 6 + p.stats.ear * 0.4, dmg = (10 + p.stats.ear * 5) * p.dmgMul; sfx('ring'); for (let i = 0; i < 60; i++) { const a = i / 60 * 6.283; this.particles.add(p.x + Math.cos(a), p.y + 0.4, p.z + Math.sin(a), { vx: Math.cos(a) * R * 1.8, vz: Math.sin(a) * R * 1.8, g: 0, life: 0.55, size: 0.14, col: i % 3 ? '#7fe3d2' : '#ffd35c', glow: 1 }); }
+    for (const m of this.mobs.list) { const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz); if (m.dead || m.t.passive || d > R || Math.abs(m.y - p.y) > 5) continue; this.mobs.damage(m, dmg, dx / (d || 1), dz / (d || 1)); if (!m.t.boss) m.stun = 2.4 + p.stats.ear * 0.25; }
+  }
+  turret(e) { const m = this.mobs.nearest(e.x + 0.5, e.y + 0.7, e.z + 0.5, 11); if (!m) { e.aim = undefined; return false; } const x = e.x + 0.5, y = e.y + 0.75, z = e.z + 0.5, dx = m.x - x, dz = m.z - z, dy = m.y + m.h * 0.5 - y, d = Math.hypot(dx, dz) || 1; if (this.world.raycast({ x: x + dx / d * 0.75, y, z: z + dz / d * 0.75 }, { x: dx / d, y: dy / d, z: dz / d }, d - 1.2, (id, a, b, c) => SOLID[id] && !(a === e.x && c === e.z))) return false; const base = { 0: 0, 1: Math.PI, 4: -Math.PI / 2, 5: Math.PI / 2 }[e.d] || 0; e.aim = Math.atan2(-dz, dx) - base; this.mobs.shoot(x + dx / d * 0.75, y, z + dz / d * 0.75, m.x, m.y + m.h * 0.5, m.z, 26, 9 + this.player.stats.frame * 1.5, false); return true; }
+
+  // ---- 사람과 이야기
+  scene_(ids, then) { const list = [ids].flat().filter(Boolean); this.emit('dialog', { steps: list.flatMap(i => typeof i === 'string' ? SCENES[i].steps : [i]), then }); }
+  say(lines, then) { if (lines?.length) this.emit('dialog', { steps: lines.map(([s, t]) => s ? { type: 'line', speaker: s, text: t } : { type: 'action', text: t }), then }); else then?.(); }
+  talk(n) { sfx('click'); const q = this.quest, extra = q?.talk?.[n.id]; if (extra && !this.flags['heard' + extra]) { this.flags['heard' + extra] = 1; this.scene_(extra, () => this.emit('talk', { k: n.id })); return; } const first = q?.goals.some((g, i) => g.ev === 'talk' && g.k === n.id && this.prog[i] < 1); if (first) { this.emit('talk', { k: n.id }); return; } this.emit('npc', { n, line: n.idle[(Math.random() * n.idle.length) | 0] }); }
+  pal() { sfx('click'); if (!this.flags.pal) { if (this.quest?.id !== 'find') { this.toast('…딸깍. 돌 밑에서 소리가 난다.'); return; } this.flags.pal = 1; sfx('ring'); this.emit('find', { k: 'pal' }); return; } const h = this.quest && HINTS[this.quest.id]; this.emit('bark', { who: '딸깍', t: h || '아무것도 안 하고 계십니다. 잘하고 계십니다.' }); }
+  bark(key, every) { if (!this.flags.pal || (this.barkT[key] || -1e9) > this.time - every) return; this.barkT[key] = this.time; const l = BARKS[key]?.filter(b => b[0] === '딸깍'); if (l?.length) { const b = l[(Math.random() * l.length) | 0]; this.emit('bark', { who: b[0], t: b[1] }); } }
+  sayBoss(t) { this.emit('bark', { who: '물레치기', t }); }
+  altar() {
+    if (this.mobs.list.some(m => m.t.boss && !m.dead)) return; if (this.quest?.id !== 'boss' && !this.done) { this.toast('열쇠 구멍이 있다. 아직은 때가 아니다.'); return; }
+    if (!this.flags.key) { if (!this.inv.remove('winding_key', 1)) { this.toast('감개 열쇠가 필요합니다'); return; } this.flags.key = 1; this.emit('inv', {}); }
+    const r = PLACES.ruin; sfx('ring'); this.shake = 0.8; const go = () => { this.mobs.spawnAt('boss', r.x - 7, r.z, r.y + 1); sfx('boom'); this.emit('wake', { k: 'boss' }); }; if (this.flags.met) go(); else { this.flags.met = 1; this.scene_('S09a', go); }
+  }
+  // 콩이가 전해 주는 마을 부탁: 물건을 모아 주면 동전과 경험치
+  newOrder() { const lv = this.player.level, pool = [['flour', 24, 6], ['bread', 6, 12], ['copper_ingot', 14, 7], ['copper_plate', 12, 10], ['planks', 40, 1.5], ['cooked_meat', 6, 9], ['sunstone', 16, 4], ...(lv > 4 ? [['iron_plate', 12, 13], ['brass_ingot', 10, 16], ['glass', 12, 5]] : []), ...(lv > 6 ? [['brass_plate', 10, 22], ['precision', 2, 85]] : [])], who = ['배막동 할아버지가', '구월 할머니가', '강 건너 아주머니가', '빵집에서', '버들둑 사람들이'], [k, n, c] = pool[(Math.random() * pool.length) | 0]; this.order = { k, n, coin: Math.round(n * c * 1.3), xp: Math.round(30 + n * c * 0.5), who: who[(Math.random() * who.length) | 0] }; }
+  turnIn() { const o = this.order; if (!o || !this.inv.remove(o.k, o.n)) return false; this.addCoin(o.coin); this.gainXp(o.xp); sfx('quest'); this.newOrder(); this.emit('inv', {}); return true; }
+  upgrade() { const s = this.inv.held; if (!s || !(ITEMS[s.k].sword || ITEMS[s.k].gun || ITEMS[s.k].key === 'wrench')) return '강화할 무기를 손에 들어 주세요'; const lv = s.lv || 0; if (lv >= 5) return '더는 강화할 수 없습니다'; if (!this.inv.remove('cracked_bell', UPGRADE[lv])) return `금 간 종 ${UPGRADE[lv]}개가 필요합니다`; s.lv = lv + 1; sfx('craft'); this.emit('inv', {}); return ''; }
+  craft(r, n = 1) { let c = 0; while (c < n && this.inv.craft(r)) c++; if (!c) { sfx('bad'); return; } sfx('craft'); this.emit('craft', { k: r.out, n: c * r.n }); this.emit('inv', {}); }
+
+  // ---- 퀘스트
+  track(e, d) {
+    if (e === 'made') { this.stats.made += d.n; if (this.stats.made >= 1000 && !this.flags.thousand) { this.flags.thousand = 1; this.bark('대량생산', 0); } }
+    if (e === 'sold') { this.stats.sold++; const c = ITEMS[d.k].price; this.soldSum = (this.soldSum || 0) + c; this.gainXp(Math.ceil(c / 6)); this.player.coin += c; }
+    const q = this.quest; if (!q || this.done) return; let hit = false;
+    q.goals.forEach((g, i) => { if (g.ev === e && (!g.k || g.k === d.k) && this.prog[i] < g.n) { this.prog[i] = Math.min(g.n, this.prog[i] + (d.n || 1)); hit = true; } }); if (hit) this.emit('quest', {});
+  }
+  poll() {
+    const q = this.quest; if (!q || this.done) return; let ch = false; const set = (i, v) => { if (v !== this.prog[i]) { this.prog[i] = v; ch = true; } };
+    q.goals.forEach((g, i) => { if (g.have && this.prog[i] < g.n) set(i, Math.min(g.n, this.inv.count(g.have))); else if ((g.ev === 'powered' || g.ev === 'running') && this.prog[i] < 1) { for (const e of this.world.entities.values()) if (e.type === g.k && e.rpm) set(i, 1); } else if (g.ev === 'reach' && this.prog[i] < 1) { const a = placePos(g.k); if (Math.hypot(a.x - this.player.x, a.z - this.player.z) < 13) set(i, 1); } });
+    if (ch) this.emit('quest', {}); if (!this.busyTalk && q.goals.every((g, i) => this.prog[i] >= g.n)) this.finish(q);
+  }
+  finish(q) {
+    this.busyTalk = true; const next = () => {
+      this.busyTalk = false; sfx('quest'); this.gainXp(q.xp || 0); if (q.coin) this.addCoin(q.coin); for (const k in q.item || {}) this.give(k, q.item[k]); this.emit('questdone', { q }); this.qi++; this.prog = this.quest ? this.quest.goals.map(() => 0) : [];
+      if (!this.quest) { this.done = true; this.emit('quest', {}); this.emit('ending', {}); this.save(); return; } this.emit('quest', {}); this.begin();
+    }; if (q.end) this.scene_(q.end, next); else this.say(q.done, next);
+  }
+  begin() { const q = this.quest; if (!q) return; this.busyTalk = true; for (const k in q.give || {}) this.give(k, q.give[k]); const go = () => { this.busyTalk = false; if (q.dusk && this.sky.night < 0.6) { this.clock = 0.755; this.toast('해가 진다. 강 건너에 붉은 불빛이 보인다', 'bad'); } this.save(); }; if (q.scene) { this.scene_(q.scene, () => this.say(q.say, go)); } else this.say(q.say, go); }
+
+  respawn() { const p = this.player, s = PLACES.spawn, lost = Math.floor(p.coin * 0.1); p.coin -= lost; Object.assign(p, { x: s.x + 0.5, z: s.z + 0.5, y: this.world.top(s.x, s.z) + 1.01, vx: 0, vy: 0, vz: 0, hp: p.maxHp, st: p.maxSt, dead: 0, inv: 3 }); this.toast(lost ? `물레골에서 눈을 떴다. 동전 ${lost}닢을 잃었다` : '물레골에서 눈을 떴다'); this.emit('inv', {}); }
+  rest() { if (this.mobs.nearest(this.player.x, this.player.y, this.player.z, 18)) { this.toast('가까이에 적이 있어 쉴 수 없습니다'); return false; } this.clock = this.clock > 0.3 && this.clock < 0.72 ? 0.76 : 0.3; this.player.hp = this.player.maxHp; if (this.clock === 0.3) this.bark('아침', 0); return true; }
+
+  update(dt, input) {
+    this.input = input; this.time += dt; this.clock = (this.clock + dt / DAY) % 1; this.cool -= dt; this.swing = Math.max(0, this.swing - dt * 4.2); this.shake = Math.max(0, this.shake - dt * 1.6); this.factory.bonus = 1 + this.player.stats.frame * 0.04;
+    const p = this.player, was = this.night; this.night = this.sky.night > 0.6; if (was && !this.night) this.bark('아침', 60); mood.night = this.sky.night; mood.boss = this.mobs.list.some(m => m.t.boss && !m.dead);
+    p.update(dt, input); if (input.fire) this.primary(dt, input.fireNew); else this.mining = null; if (input.useNew) this.secondary(true); else if (input.use && (this.useT = (this.useT || 0) - dt) <= 0) { this.useT = 0.22; const it = this.inv.item; if (it?.block || it?.machine === 'belt' || it?.machine === 'shaft') { const { hit } = this.target(5); if (hit && hit.id !== B.altar) this.place(hit, it); } } if (input.useNew) this.useT = 0.4;
+    this.factory.update(dt); this.mobs.update(dt); this.updateDrops(dt);
+    for (const g of this.growing) g.t -= dt; if (this.growing.some(g => g.t <= 0)) this.growing = this.growing.filter(g => { if (g.t > 0) return true; if (this.world.get(g.x, g.y, g.z) === B.sprout) this.world.set(g.x, g.y, g.z, g.id); return false; });
+    if ((this.pt = (this.pt || 0) - dt) <= 0) { this.pt = 0.4; this.poll(); this.idle(); } if ((this.st_ = (this.st_ ?? 20) - dt) <= 0) { this.st_ = 20; this.save(); }
+    this.puffs(dt);
+  }
+  idle() { // 딸깍이 상황을 보고 한마디
+    const p = this.player, nets = this.factory.nets; if (nets.some(n => n.over)) this.bark('힘부족', 150); if (nets.some(n => n.jam)) this.bark('톱니헛돎', 150); const on = [...this.world.entities.values()].some(e => e.type === 'waterwheel' && e.rpm); if (on && !this.wheelOn) this.bark('물레완성', 300); this.wheelOn = on;
+    if (p.y > 44) this.bark('높은곳', 400); if (p.moving || this.mining) this.still = 0; else if ((this.still = (this.still || 0) + 0.4) > 45) this.bark('오래가만히', 200); if (p.wet && this.still < 1) this.bark('물가', 400);
+  }
+  puffs(dt) { const p = this.player; for (const e of this.world.entities.values()) { if (Math.abs(e.x - p.x) > 28 || Math.abs(e.z - p.z) > 28) continue; if (e.type === 'furnace' && e.burn > 0 && e.busy && Math.random() < dt * 5) this.particles.add(e.x + 0.3, e.y + 1.35, e.z + 0.5, { vy: 0.8, g: -0.2, col: '#6f6a66', size: 0.1, grow: 0.25, life: 1.4 }); else if (e.type === 'steam_engine' && e.burn > 0 && Math.random() < dt * 7) this.particles.steam(e.x + 0.3, e.y + 1.4, e.z + 0.5, 1.4); else if (e.busy && e.type === 'drill' && Math.random() < dt * 8) { const [a, b, c] = DIR[e.d]; this.particles.burst(e.x + 0.5 + a * 0.6, e.y + 0.5 + b * 0.6, e.z + 0.5 + c * 0.6, 1, this.colors(BLOCKS[this.world.get(e.x + a, e.y + b, e.z + c)]), 2); } else if (e.busy && e.type === 'millstone' && Math.random() < dt * 3) this.particles.add(e.x + 0.5 + (Math.random() - 0.5) * 0.8, e.y + 0.55, e.z + 0.5 + (Math.random() - 0.5) * 0.8, { col: '#f3ead6', g: 2, vy: 0.6, size: 0.06 }); else if (e.net?.over && isKinetic(e.type) && Math.random() < dt * 0.6) this.particles.steam(e.x + 0.5, e.y + 1, e.z + 0.5); } }
+}
+export { hits };

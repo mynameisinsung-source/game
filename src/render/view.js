@@ -1,0 +1,159 @@
+// 움직이는 것들을 그린다: 기계(인스턴싱), 벨트 위 물건, 캐릭터, 입자, 하늘
+import * as THREE from 'three';
+import { MACHINE_MODELS, CHARACTERS, MODEL_FILES, orient } from './models.js';
+import { MACHINES, DIR } from '../data/machines.js';
+import { lit, shared } from './materials.js';
+import { atlas, CELL, COLS } from './icons.js';
+
+const tmp = new THREE.Matrix4(), tmp2 = new THREE.Matrix4(), v3 = new THREE.Vector3(), q4 = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+export const lightVec = (world, x, y, z, out) => { const l = world.lightAt(x, y, z); return out.set((l >> 4) / 15, (l & 15) / 15, 1); };
+
+// ---- GLB 교체
+const glb = {};
+export async function loadModels() {
+  const entries = Object.entries(MODEL_FILES); if (!entries.length) return;
+  const { GLTFLoader, cloneSkinned } = await import('../../vendor/gltf.min.js'), L = new GLTFLoader();
+  await Promise.all(entries.map(async ([k, url]) => {
+    try {
+      const f = await L.loadAsync(url); glb[k] = { ...f, clone: () => cloneSkinned(f.scene) };
+      if (MACHINE_MODELS[k]) { // 이름이 spin_ 으로 시작하는 노드는 회전하고 나머지는 고정된다
+        f.scene.updateMatrixWorld(true); const parts = [];
+        f.scene.traverse(o => { if (!o.isMesh) return; let s = false; for (let p = o; p; p = p.parent) if (p.name.startsWith('spin_')) s = true; parts.push({ geo: o.geometry.clone().applyMatrix4(o.matrixWorld), mat: o.material, a: s ? (e, t, m) => m.makeRotationX(e.angle) : null }); });
+        MACHINE_MODELS[k] = parts;
+      }
+    } catch (err) { console.warn('모델을 읽지 못해 임시 도형을 씁니다:', k, err); }
+  }));
+}
+
+class Pool { // 늘어나는 InstancedMesh
+  constructor(scene, geo, mat, cast = true) { this.scene = scene; this.src = geo; this.mat = mat; this.cast = cast; this.cap = 0; this.n = 0; }
+  grow(n) {
+    this.cap = Math.max(16, n * 2 | 0); const old = this.mesh, g = this.src.clone(); g.setAttribute('aL', this.aL = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 2), 2));
+    this.mesh = new THREE.InstancedMesh(g, this.mat, this.cap); this.mesh.castShadow = this.cast; this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
+    if (old) { this.scene.remove(old); old.geometry.dispose(); old.dispose(); } this.scene.add(this.mesh);
+  }
+}
+export class MachineView {
+  constructor(scene, world) { this.scene = scene; this.world = world; this.pools = {}; this.version = -1; this.t = 0; this.mat = lit('inst', { vertexColors: true }); }
+  update(dt, time, px, pz, range) {
+    const w = this.world, by = this.by ||= {};
+    this.t -= dt; const relight = this.t <= 0; if (relight) this.t = 0.4;
+    if (w.version !== this.version || relight) {
+      this.version = w.version; for (const k in by) by[k].length = 0;
+      for (const e of w.entities.values()) { if (Math.abs(e.x - px) > range || Math.abs(e.z - pz) > range) continue; (by[e.type] ||= []).push(e); let s = 0, b = 0; for (const [a, c, d] of [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 0, 0]]) { const l = w.lightAt(e.x + a, e.y + c, e.z + d); s = Math.max(s, l >> 4); b = Math.max(b, l & 15); } e.light = [s / 15, b / 15]; e.mat ||= new THREE.Matrix4(); orient(e, e.mat); }
+      this.fresh = true;
+    }
+    for (const k in by) {
+      const list = by[k], parts = MACHINE_MODELS[k];
+      const pools = this.pools[k] ||= parts.map(p => new Pool(this.scene, p.geo ??= p.g.geo(), p.mat || this.mat));
+      parts.forEach((p, i) => {
+        const pool = pools[i]; if (list.length > pool.cap) { pool.grow(list.length); this.fresh = true; } if (!pool.mesh) return;
+        pool.mesh.count = list.length; if (!p.a && !this.fresh) return;
+        list.forEach((e, j) => { if (p.a) { tmp.identity(); p.a(e, time, tmp); tmp2.multiplyMatrices(e.mat, tmp); pool.mesh.setMatrixAt(j, tmp2); } else pool.mesh.setMatrixAt(j, e.mat); if (this.fresh) pool.aL.setXY(j, ...e.light); });
+        pool.mesh.instanceMatrix.needsUpdate = true; if (this.fresh) pool.aL.needsUpdate = true;
+      });
+    }
+    this.fresh = false;
+  }
+  dispose(e) { delete e.mat; }
+}
+// 벨트 위 물건과 바닥에 떨어진 물건: 카메라를 보는 아이콘
+export class ItemView {
+  constructor(scene) {
+    const g = new THREE.PlaneGeometry(1, 1); this.cap = 1500; this.uv = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 2), 2); this.aL = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 2), 2); g.setAttribute('aCell', this.uv); g.setAttribute('aL', this.aL);
+    const m = new THREE.ShaderMaterial({
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null }, uDay: { value: 1 } }]), fog: true, side: THREE.DoubleSide,
+      vertexShader: `attribute vec2 aCell, aL; varying vec2 vU, vL; varying float vS;\n#include <fog_pars_vertex>\nvoid main(){ vU = (vec2(uv.x, 1.0 - uv.y) + aCell) / vec2(${COLS}.0, ${atlas.userData.rows}.0); vL = aL; vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
+      fragmentShader: `uniform sampler2D map; uniform float uDay; varying vec2 vU, vL;\n#include <fog_pars_fragment>\nvoid main(){ vec4 t = texture2D(map, vec2(vU.x, 1.0 - vU.y)); if (t.a < 0.5) discard; gl_FragColor = vec4(t.rgb * (0.12 + max(vL.x * uDay, vL.y * 0.95) * 0.95), 1.0);\n#include <colorspace_fragment>\n#include <fog_fragment>\n}`,
+    });
+    m.uniforms.map.value = atlas; this.mat = m; this.mesh = new THREE.InstancedMesh(g, m, this.cap); this.mesh.frustumCulled = false; scene.add(this.mesh);
+  }
+  update(world, drops, cam, time, day, range) {
+    let n = 0; const yaw = Math.atan2(cam.matrixWorld.elements[8], cam.matrixWorld.elements[10]); q4.setFromAxisAngle(v3.set(0, 1, 0), yaw); const q = q4.clone(), s = new THREE.Vector3();
+    const put = (k, x, y, z, size, l0, l1) => { if (n >= this.cap || !CELL[k]) return; tmp.compose(v3.set(x, y, z), q, s.setScalar(size)); this.mesh.setMatrixAt(n, tmp); this.uv.setXY(n, ...CELL[k]); this.aL.setXY(n, l0, l1); n++; };
+    const p = cam.position;
+    for (const e of world.entities.values()) {
+      if (Math.abs(e.x - p.x) > range || Math.abs(e.z - p.z) > range || !e.light) continue;
+      if (e.items) { const [dx, , dz] = DIR[e.d]; for (const i of e.items) { const a = i.p - 0.5; put(i.k, e.x + 0.5 + dx * a + -dz * i.s * 0.5, e.y + 0.58, e.z + 0.5 + dz * a + dx * i.s * 0.5, 0.42, ...e.light); } }
+      else if (e.type === 'press' && e.busy) { const k = Object.keys(e.inp)[0]; if (k) put(k, e.x + 0.5, e.y + 0.42, e.z + 0.5, 0.36, ...e.light); }
+      else if (e.type === 'assembler' && (e.busy)) { let j = 0; for (const k in e.inp) put(k, e.x + 0.3 + j * 0.2, e.y + 0.62, e.z + 0.4 + j++ * 0.12, 0.28, ...e.light); }
+      else if ((e.type === 'funnel' || e.type === 'splitter') && e.held) put(e.held, e.x + 0.5, e.y + 1.05, e.z + 0.5, 0.3, ...e.light);
+    }
+    for (const d of drops) { const l = world.lightAt(d.x, d.y + 0.2, d.z); put(d.k, d.x, d.y + 0.28 + Math.sin(time * 2.5 + d.id) * 0.06, d.z, 0.42, (l >> 4) / 15, (l & 15) / 15); }
+    this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = this.uv.needsUpdate = this.aL.needsUpdate = true; this.mat.uniforms.uDay.value = day;
+  }
+}
+// ---- 캐릭터 인형
+export class Puppet {
+  constructor(scene, kind, scale = 1) {
+    this.kind = kind; this.root = new THREE.Group(); this.root.scale.setScalar(scale); scene.add(this.root); this.scene = scene; this.walk = 0; this.swing = 0; this.h = CHARACTERS[kind].h * scale;
+    if (glb[kind]) { this.model = glb[kind].clone(); this.root.add(this.model); this.mixer = new THREE.AnimationMixer(this.model); this.clips = Object.fromEntries(glb[kind].animations.map(c => [c.name.toLowerCase(), this.mixer.clipAction(c)])); this.model.traverse(o => { if (o.isMesh) o.castShadow = true; }); this.mat = { userData: { light: { value: new THREE.Vector3() }, flash: { value: 0 } }, dispose() {} }; this.parts = {}; return; }
+    this.mat = lit('uni', { vertexColors: true }); this.parts = {};
+    for (const [n, p] of Object.entries(CHARACTERS[kind].parts)) { p.geo ??= p.g.geo(); const m = new THREE.Mesh(p.geo, this.mat); m.position.set(p.x, p.y, p.z); m.castShadow = true; this.root.add(m); this.parts[n] = m; }
+  }
+  pose(dt, world, { x, y, z, yaw, speed = 0, attack = 0, flash = 0, pitch = 0, dead = 0, air = false, gears = 0, kneel = false }) {
+    this.root.position.set(x, y, z); this.root.rotation.set(0, yaw, 0); lightVec(world, x, y + this.h * 0.5, z, this.mat.userData.light.value); this.mat.userData.flash.value = flash;
+    if (dead) { this.root.rotation.x = -Math.min(1, dead * 2.5) * 1.5; this.root.position.y += 0.1; }
+    if (this.mixer) { const want = attack > 0 ? 'attack' : speed > 0.3 ? 'walk' : 'idle', c = this.clips[want] || Object.values(this.clips)[0]; if (c && c !== this.cur) { this.cur?.fadeOut(0.15); c.reset().fadeIn(0.15).play(); this.cur = c; } this.mixer.update(dt); return; }
+    const p = this.parts, T = performance.now() / 1000; this.walk += dt * speed * (this.kind === 'boss' ? 0.9 : 2.6); const amp = Math.min(1, speed / 3) * 0.75, s = Math.sin(this.walk) * amp, idle = Math.sin(T * 2 + this.h) * 0.03;
+    if (this.kind === 'rustbug') { const w = Math.sin(this.walk * 3) * 0.3 * amp; p.legL.rotation.z = w; p.legR.rotation.z = w; p.body.position.y = 0.28 + Math.abs(w) * 0.1; p.head.rotation.x = attack > 0 ? -Math.sin(attack * 3.14) * 0.8 : idle; return; }
+    if (p.legL) { p.legL.rotation.x = air ? 0.5 : s; p.legR.rotation.x = air ? -0.3 : -s; }
+    if (p.armL) { p.armL.rotation.x = -s * 0.9; p.armR.rotation.x = this.kind === 'sheep' ? s : s * 0.9; if (this.kind === 'sheep') p.armL.rotation.x = -s; else { p.armL.rotation.z = 0.06 + idle; p.armR.rotation.z = -0.06 - idle; if (attack > 0) { const a = Math.sin(attack * Math.PI); p.armR.rotation.x = -2.4 * a; if (this.kind === 'boss' || this.kind === 'hollow') p.armL.rotation.x = -2.4 * a; p.body.rotation.y = a * 0.25; } else p.body.rotation.y = 0; } }
+    if (p.head) p.head.rotation.x = -pitch * 0.7 + idle; if (p.key) p.key.rotation.z = T * 3;
+    if (this.kind === 'boss') { for (let i = 0; i < 3; i++) if (i >= (gears ?? 0)) p['gear' + i].rotation.z += dt * (2 + speed) * (i ? -1 : 1); const row = Math.sin(T * 1.6 + 0.3) * 0.3 + (attack > 0 ? Math.sin(attack * 3.14) * 0.9 : 0); for (const n of ['oarA', 'oarB', 'oarC', 'oarD']) p[n].rotation.y = row * (n < 'oarC' ? 1 : -1); if (kneel) { this.root.position.y -= 0.9; p.body.rotation.x = 0.25; } else p.body.rotation.x = 0; }
+  }
+  remove() { this.scene.remove(this.root); this.mat.dispose(); }
+}
+// ---- 입자
+export class Particles {
+  constructor(scene) { this.cap = 500; this.a = []; this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), this.cap); this.mesh.frustumCulled = false; this.mesh.setColorAt(0, new THREE.Color()); scene.add(this.mesh); this.c = new THREE.Color(); this.day = 1; }
+  add(x, y, z, o) { if (this.a.length >= this.cap) this.a.shift(); this.a.push({ x, y, z, vx: 0, vy: 0, vz: 0, g: 9, life: 0.7, size: 0.1, grow: 0, col: '#fff', t: 0, ...o }); }
+  burst(x, y, z, n, cols, sp = 2.5, o = {}) { for (let i = 0; i < n; i++) this.add(x + (Math.random() - 0.5) * 0.5, y + (Math.random() - 0.5) * 0.5, z + (Math.random() - 0.5) * 0.5, { vx: (Math.random() - 0.5) * sp, vy: Math.random() * sp, vz: (Math.random() - 0.5) * sp, col: cols[(Math.random() * cols.length) | 0], size: 0.05 + Math.random() * 0.08, life: 0.4 + Math.random() * 0.5, ...o }); }
+  steam(x, y, z, k = 1) { this.add(x + (Math.random() - 0.5) * 0.15, y, z + (Math.random() - 0.5) * 0.15, { vx: (Math.random() - 0.5) * 0.3, vy: 0.8 + Math.random() * 0.5, vz: (Math.random() - 0.5) * 0.3, g: -0.3, size: 0.09 * k, grow: 0.28 * k, life: 1.3, col: '#f1efe9' }); }
+  update(dt) {
+    let n = 0; this.a = this.a.filter(p => (p.t += dt) < p.life);
+    for (const p of this.a) { p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const k = p.t / p.life, s = (p.size + p.grow * k) * (k > 0.6 ? (1 - k) / 0.4 : 1); tmp.makeScale(s, s, s).setPosition(p.x, p.y, p.z); this.mesh.setMatrixAt(n, tmp); this.c.set(p.col); if (!p.glow) this.c.multiplyScalar(0.25 + 0.75 * this.day); this.mesh.setColorAt(n++, this.c); }
+    this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true;
+  }
+}
+// ---- 하늘, 해와 달, 낮과 밤
+const col = (...a) => a.map(h => new THREE.Color(h));
+const KEY = [ // [시각, 하늘 위, 지평선, 햇빛 색, 햇빛 세기, 주변광]
+  [0, ...col('#0a1230', '#1a2850', '#8fa6e8'), 0.45, 0.5], [0.21, ...col('#141c40', '#38406e', '#8fa6e8'), 0.4, 0.55], [0.26, ...col('#4a7ab8', '#f2b184', '#ffb27a'), 1.6, 1.3], [0.34, ...col('#4c96dc', '#bfe0ee', '#fff6e6'), 2.5, 1.9],
+  [0.5, ...col('#3f8ede', '#c8e8f4', '#fffaf0'), 2.8, 2.0], [0.68, ...col('#4c90d6', '#d6e4e6', '#fff3dc'), 2.5, 1.9], [0.76, ...col('#44609e', '#f49a6a', '#ff9a5c'), 1.5, 1.2], [0.81, ...col('#181f48', '#4a3f70', '#8fa6e8'), 0.4, 0.6], [1, ...col('#0a1230', '#1a2850', '#8fa6e8'), 0.45, 0.5],
+];
+export class Sky {
+  constructor(scene, shadows) {
+    this.scene = scene; scene.fog = new THREE.Fog('#c8e8f4', 40, 90);
+    this.hemi = new THREE.HemisphereLight('#dcefff', '#a39a8c', 2); this.sun = new THREE.DirectionalLight('#fff', 3); scene.add(this.hemi, this.sun, this.sun.target); this.setShadows(shadows);
+    this.uni = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, night: { value: 0 }, uTime: shared.uTime };
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 16), new THREE.ShaderMaterial({
+      uniforms: this.uni, side: THREE.BackSide, depthWrite: false, fog: false,
+      vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform vec3 top, hor, sunDir; uniform float night, uTime; varying vec3 vP;
+        float h1(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h1(i), h1(i+vec2(1,0)), f.x), mix(h1(i+vec2(0,1)), h1(i+vec2(1,1)), f.x), f.y); }
+        void main(){ vec3 d = normalize(vP); float y = max(d.y, 0.0); vec3 c = mix(hor, top, pow(y, 0.55));
+          vec3 up = abs(sunDir.y) > 0.99 ? vec3(1,0,0) : vec3(0,0,1), sx = normalize(cross(up, sunDir)), sy = cross(sunDir, sx);
+          vec2 s = vec2(dot(d, sx), dot(d, sy)); float side = dot(d, sunDir);
+          float ang = acos(clamp(side, -1.0, 1.0)); c += vec3(1.0, 0.75, 0.45) * exp(-ang * 5.0) * 0.45 * (1.0 - night);
+          if (side > 0.0 && max(abs(s.x), abs(s.y)) < 0.055) c = vec3(1.0, 0.96, 0.78) * 1.4;
+          if (side < 0.0) { vec2 m = floor(s / 0.09 * 8.0); if (max(abs(s.x), abs(s.y)) < 0.045) c = mix(vec3(0.86, 0.9, 1.0), vec3(0.62, 0.68, 0.82), step(0.72, h1(m))); }
+          if (d.y > 0.0) { vec3 g = floor(d * 110.0); float st = h1(g.xy + g.z * 7.1); c += step(0.9972, st) * night * vec3(0.9, 0.95, 1.0) * (0.6 + 0.4 * sin(uTime * 2.0 + st * 900.0)); }
+          if (d.y > 0.03) { vec2 p = floor(d.xz / d.y * 9.0 + vec2(uTime * 0.06, 0.0)); float n = vn(p * 0.16) * 0.65 + vn(p * 0.4) * 0.35; float a = step(0.56, n) * smoothstep(0.03, 0.2, d.y); vec3 cl = mix(vec3(1.0), hor, 0.25) * mix(1.0, 0.12, night); c = mix(c, cl, a * 0.82); }
+          gl_FragColor = vec4(c, 1.0);
+          #include <colorspace_fragment>
+        }` })); this.dome.renderOrder = -10; this.dome.frustumCulled = false; scene.add(this.dome); this.day = 1;
+  }
+  setShadows(on) { const s = this.sun; s.castShadow = on; if (on) { s.shadow.mapSize.set(2048, 2048); const c = s.shadow.camera; c.left = c.bottom = -38; c.right = c.top = 38; c.near = 1; c.far = 160; c.updateProjectionMatrix(); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.04; } }
+  update(t, p, far, under) {
+    let i = 0; while (KEY[i + 1][0] < t) i++; const a = KEY[i], b = KEY[i + 1], k = (t - a[0]) / (b[0] - a[0]), mix = (n, c) => c.copy(a[n]).lerp(b[n], k), num = n => a[n] + (b[n] - a[n]) * k;
+    mix(1, this.uni.top.value); mix(2, this.uni.hor.value); mix(3, this.sun.color); this.sun.intensity = num(4); this.hemi.intensity = num(5) * 1.28;
+    const ang = (t - 0.25) * Math.PI * 2, sd = this.uni.sunDir.value.set(Math.cos(ang) * 0.95, Math.sin(ang), 0.32).normalize(), up = sd.y > -0.05, dir = up ? sd : v3.copy(sd).negate();
+    this.night = this.uni.night.value = 1 - Math.min(1, Math.max(0, (num(5) - 0.5) / 1.2)); this.day = 0.22 + 0.78 * (1 - this.night);
+    const px = Math.round(p.x / 2) * 2, py = Math.round(p.y / 2) * 2, pz = Math.round(p.z / 2) * 2; this.sun.target.position.set(px, py, pz); this.sun.position.set(px, py, pz).addScaledVector(dir, 70); this.dome.position.copy(p);
+    const f = this.scene.fog; if (under) { f.color.set('#14506e').multiplyScalar(this.day); f.near = 1; f.far = 22; } else { f.color.copy(this.uni.hor.value); f.near = far * 0.55; f.far = far; }
+    this.hemi.color.copy(this.uni.top.value).lerp(new THREE.Color('#fff'), 0.8);
+  }
+}
+export function dispose(o) { o.parent?.remove(o); o.geometry?.dispose(); }

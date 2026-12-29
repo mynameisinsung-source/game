@@ -1,0 +1,142 @@
+// 적과 동물, 동료 딸깍, 마을 사람
+import { move, inWater } from './physics.js';
+import { Puppet } from '../render/view.js';
+import { NPCS } from '../data/story.js';
+import { PLACES } from '../world/worldgen.js';
+import { B, BLOCKS } from '../data/blocks.js';
+import { sfx } from '../ui/audio.js';
+
+export const MOBS = {
+  sheep: { name: '뭉실양', hp: 14, speed: 1.1, r: 0.35, h: 0.95, xp: 3, drops: [['raw_meat', 1, 2]], passive: true },
+  rustbug: { name: '녹벌레', hp: 22, speed: 3.3, r: 0.3, h: 0.55, dmg: 5, xp: 12, reach: 1.3, rate: 1.1, coin: [1, 4], drops: [['scrap', 1, 2]] },
+  hollow: { name: '헛돌이', hp: 55, speed: 2.5, r: 0.35, h: 1.85, dmg: 11, xp: 30, reach: 1.9, rate: 1.5, coin: [4, 10], drops: [['cracked_bell', 1, 1], ['scrap', 1, 3]], breaker: true },
+  boiler: { name: '끓는 헛돌이', hp: 45, speed: 1.9, r: 0.42, h: 1.6, dmg: 12, xp: 36, reach: 13, rate: 2.6, ranged: true, coin: [5, 12], drops: [['sunstone', 1, 3], ['scrap', 1, 2]] },
+  boss: { name: '물레치기', hp: 1200, speed: 2.7, r: 1.1, h: 4.6, dmg: 26, xp: 0, reach: 4.6, rate: 3, boss: true, coin: [150, 150], drops: [['great_spring', 1, 1], ['precision', 3, 3], ['brass_ingot', 12, 12]] },
+};
+const R = (a, b) => a + Math.random() * (b - a), turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * Math.min(1, k);
+
+export class Mobs {
+  constructor(game) { this.game = game; this.list = []; this.npcs = []; this.shots = []; this.timer = 3; this.seed = 0; }
+  init() {
+    for (const [id, n] of Object.entries(NPCS)) { const y = this.game.world.top(Math.floor(n.x), Math.floor(n.z)) + 1; this.npcs.push({ id, ...n, y, hx: n.x, hz: n.z, vx: 0, vy: 0, vz: 0, r: 0.3, h: 1.75, yaw: 0, wait: 2, p: new Puppet(this.game.scene, n.model, n.scale || 1) }); }
+    this.pal = { x: 112.5, y: 19, z: 99.5, vx: 0, vy: 0, vz: 0, r: 0.2, h: 0.75, yaw: 3.14, p: new Puppet(this.game.scene, 'ttalkkak') };
+    for (let i = 0; i < 9; i++) { const a = R(0, 6.28), d = R(24, 46); this.spawnAt('sheep', 96 + Math.cos(a) * d, 96 + Math.sin(a) * d); }
+  }
+  spawnAt(kind, x, z, y) {
+    const w = this.game.world; x = Math.floor(x) + 0.5; z = Math.floor(z) + 0.5; y ??= w.top(x | 0, z | 0) + 1; const t = MOBS[kind];
+    if (BLOCKS[w.get(x | 0, y, z | 0)].kind === 'water' || (kind !== 'boss' && w.get(x | 0, y - 1, z | 0) === B.leaves)) return null;
+    const lv = this.game.player.level, k = t.boss || t.passive ? 1 : 1 + (lv - 1) * 0.07;
+    const m = { kind, t, x, y, z, vx: 0, vy: 0, vz: 0, r: t.r, h: t.h, hp: t.hp * k, max: t.hp * k, k, yaw: R(0, 6), atk: 0, cool: 1, stun: 0, flash: 0, dead: 0, wander: 0, id: ++this.seed, p: new Puppet(this.game.scene, kind) };
+    this.list.push(m); return m;
+  }
+  spawn(dt) {
+    const g = this.game, p = g.player, w = g.world; if ((this.timer -= dt) > 0) return; this.timer = g.quest?.id === 'night' ? 2 : 3.5;
+    const foes = this.list.filter(m => !m.t.passive).length, night = g.sky.night > 0.6; if (foes > (g.quest?.id === 'night' ? 9 : 7)) return;
+    if (this.list.filter(m => m.t.passive).length < 7) { const a = R(0, 6.28), x = p.x + Math.cos(a) * 34, z = p.z + Math.sin(a) * 34; if (w.get(x | 0, w.top(x | 0, z | 0), z | 0) === B.grass) this.spawnAt('sheep', x, z); }
+    for (let i = 0; i < 8; i++) {
+      const a = R(0, 6.28), d = R(16, 30), x = Math.floor(p.x + Math.cos(a) * d), z = Math.floor(p.z + Math.sin(a) * d); if (x < 4 || z < 4 || x > 187 || z > 187) continue;
+      let y = w.top(x, z) + 1; const v = PLACES.village, wave = g.quest?.id === 'night';
+      if (p.y < y - 6) { y = Math.floor(p.y); while (y > 2 && !BLOCKS[w.get(x, y - 1, z)].solid) y--; if (w.get(x, y, z) || w.get(x, y + 1, z)) continue; }
+      const l = w.lightAt(x, y, z), sun = l >> 4, blk = l & 15; if (blk > 6 || BLOCKS[w.get(x, y, z)].kind === 'water') continue;
+      if (Math.hypot(x - v.x, z - v.z) < (wave ? 19 : 25)) continue;
+      if (sun < 4) { this.spawnAt(Math.random() < 0.7 || p.level < 4 ? 'rustbug' : 'hollow', x, z, y); return; }
+      if (night) { this.spawnAt(wave ? 'hollow' : Math.random() < 0.45 ? 'hollow' : p.level > 4 && Math.random() < 0.5 ? 'boiler' : 'rustbug', x, z, y); return; }
+      if (PLACES.veins.some(q => q.b !== 'vein_sunstone' && Math.hypot(x - q.x, z - q.z) < 18) && foes < 3) { this.spawnAt('rustbug', x, z, y); return; }
+    }
+  }
+  walk(m, dt, tx, tz, speed) {
+    const w = this.game.world, d = Math.hypot(tx - m.x, tz - m.z) || 1, wet = inWater(w, m.x, m.y + 0.3, m.z), k = Math.min(1, dt * 8);
+    if (speed) m.yaw = turn(m.yaw, Math.atan2(tx - m.x, tz - m.z), dt * 7);
+    m.vx += ((tx - m.x) / d * speed - m.vx) * k; m.vz += ((tz - m.z) / d * speed - m.vz) * k; m.vy -= (wet ? 4 : 24) * dt; if (wet) m.vy = Math.min(m.vy + 14 * dt, 2);
+    if (speed && m.blocked && (m.ground || wet)) m.vy = m.kind === 'boss' ? 9 : 8; move(w, m, dt, m.kind === 'boss' ? 1.1 : 0.55);
+  }
+  damage(m, dmg, dx = 0, dz = 0, crit = false) {
+    if (m.dead) return; if (m.t.boss) { const back = dx * Math.sin(m.yaw) + dz * Math.cos(m.yaw) > 0.2; if (back) { dmg *= 1.5; crit = true; } if (m.stun > 0) dmg *= 1.3; } m.hp -= dmg; m.flash = 0.6; if (m.t.boss && m.hp > 0) this.gearStop(m); const kb = m.t.boss ? 0.6 : 7; m.vx += dx * kb; m.vz += dz * kb; if (!m.t.boss) m.vy = Math.max(m.vy, 3.4); m.angry = true; const g = this.game;
+    g.emit('damage', { x: m.x, y: m.y + m.h, z: m.z, n: Math.round(dmg), crit }); sfx('hit', g.dist(m)); g.particles.burst(m.x, m.y + m.h * 0.6, m.z, 6, m.t.passive ? ['#f3ecdf'] : ['#ffd35c', '#ff9a3c', '#8d4a2c'], 4, m.t.passive ? {} : { glow: 1 });
+    if (m.hp <= 0) { m.dead = 0.01; sfx('die', g.dist(m)); for (const [k, a, b] of m.t.drops) g.drop(k, Math.round(R(a, b)), m.x, m.y + 0.6, m.z); if (m.t.coin) g.addCoin(Math.round(R(...m.t.coin))); g.gainXp(Math.round(m.t.xp * m.k)); g.emit('kill', { k: m.kind }); g.particles.burst(m.x, m.y + m.h / 2, m.z, m.t.boss ? 90 : 16, ['#c8713c', '#8e979d', '#ffd35c'], m.t.boss ? 9 : 4); }
+  }
+  shoot(x, y, z, tx, ty, tz, speed, dmg, foe) { const d = Math.hypot(tx - x, ty - y, tz - z) || 1; this.shots.push({ x, y, z, vx: (tx - x) / d * speed, vy: (ty - y) / d * speed + (foe ? d * 0.12 : 0), vz: (tz - z) / d * speed, dmg, foe, t: 0, g: foe ? 3 : 0 }); sfx('shoot', this.game.dist({ x, y, z })); }
+  nearest(x, y, z, r) { let best = null, bd = r; for (const m of this.list) { if (m.dead || m.t.passive) continue; const d = Math.hypot(m.x - x, m.y + m.h / 2 - y, m.z - z); if (d < bd) { bd = d; best = m; } } return best; }
+  update(dt) {
+    const g = this.game, p = g.player, w = g.world; this.spawn(dt); this.targets(dt);
+    for (const m of this.list) {
+      m.flash = Math.max(0, m.flash - dt * 4); if (m.dead) { m.dead += dt; m.vx = m.vz = 0; m.vy -= 24 * dt; move(w, m, dt); m.p.pose(dt, w, { ...m, speed: 0 }); if (m.dead > 1.1) { m.p.remove(); m.gone = true; } continue; }
+      const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz), dy = p.y - m.y; if (d > 70 && !m.t.boss) { m.p.remove(); m.gone = true; continue; }
+      m.cool -= dt; m.kneel = m.kneel && m.stun > 0; if (m.stun > 0) { m.stun -= dt; this.walk(m, dt, m.x, m.z, 0); m.p.pose(dt, w, { ...m, speed: 0 }); if (Math.random() < dt * 6) g.particles.add(m.x, m.y + m.h + 0.2, m.z, { col: '#7fe3d2', glow: 1, g: -1, size: 0.08 }); continue; }
+      if (m.t.boss) this.boss(m, dt, d, dx, dz);
+      else if (m.t.passive) { if ((m.wander -= dt) <= 0) { m.wander = R(2, 6); m.go = Math.random() < 0.5 || m.angry; m.tx = m.x + R(-8, 8) - (m.angry ? dx : 0); m.tz = m.z + R(-8, 8) - (m.angry ? dz : 0); m.angry = false; } this.walk(m, dt, m.tx ?? m.x, m.tz ?? m.z, m.go ? m.t.speed : 0); }
+      else {
+        const sees = !p.dead && d < (m.angry ? 30 : 15) && Math.abs(dy) < 8, tgt = m.t.breaker && !(sees && (d < 6 || m.angry)) ? m.lure : null;
+        if (tgt && w.entity(tgt.x, tgt.y, tgt.z) === tgt) {
+          const td = Math.hypot(tgt.x + 0.5 - m.x, tgt.z + 0.5 - m.z); this.walk(m, dt, tgt.x + 0.5, tgt.z + 0.5, td > 1.5 ? m.t.speed : 0);
+          if (td < 2 && m.cool <= 0) { m.cool = m.t.rate; m.atk = 0.01; tgt.hp = (tgt.hp ?? 100) - 20; g.particles.burst(tgt.x + 0.5, tgt.y + 0.8, tgt.z + 0.5, 8, ['#ffd35c', '#a8784a'], 3); sfx('hit', g.dist(m)); g.emit('siege', { e: tgt }); if (tgt.hp <= 0) g.breakMachine(tgt, true); }
+        } else if (sees) {
+          const stop = m.t.ranged ? 8 : m.t.reach * 0.75; this.walk(m, dt, p.x, p.z, d > stop ? m.t.speed : m.t.ranged && d < 5 ? -m.t.speed : 0); m.yaw = turn(m.yaw, Math.atan2(dx, dz), dt * 8);
+          if (m.cool <= 0 && d < m.t.reach && Math.abs(dy) < 2.4 + (m.t.ranged ? 6 : 0)) { m.cool = m.t.rate; m.atk = 0.01; if (m.t.ranged) this.shoot(m.x, m.y + 1.2, m.z, p.x, p.y + 1, p.z, 11, m.t.dmg * m.k, true); else m.strike = 0.28; }
+        } else { if ((m.wander -= dt) <= 0) { m.wander = R(2, 5); m.go = Math.random() < 0.6; m.tx = m.x + R(-7, 7); m.tz = m.z + R(-7, 7); } this.walk(m, dt, m.tx ?? m.x, m.tz ?? m.z, m.go ? m.t.speed * 0.4 : 0); }
+        if (m.strike > 0 && (m.strike -= dt) <= 0 && d < m.t.reach + 0.4 && Math.abs(dy) < 2) p.hurt(m.t.dmg * m.k, dx / (d || 1), dz / (d || 1));
+        if (w.lightAt(m.x, m.y + 1, m.z) >> 4 > 13 && g.sky.night < 0.2 && m.kind !== 'rustbug') { m.hp -= dt * 9; if (Math.random() < dt * 5) g.particles.steam(m.x, m.y + m.h, m.z); if (m.hp <= 0) { m.p.remove(); m.gone = true; g.particles.burst(m.x, m.y + 1, m.z, 10, ['#c8713c', '#8e979d']); continue; } }
+      }
+      if (m.atk > 0) { m.atk += dt * (m.t.boss ? 1.1 : 2.2); if (m.atk >= 1) m.atk = 0; }
+      m.p.pose(dt, w, { ...m, speed: Math.hypot(m.vx, m.vz), attack: m.atk, air: false });
+    }
+    this.list = this.list.filter(m => !m.gone); this.updateShots(dt); this.folk(dt);
+  }
+  // 헛돌이가 끌려갈 돌아가는 기계 찾기 (가끔만)
+  targets(dt) {
+    if ((this.lt = (this.lt || 0) - dt) > 0) return; this.lt = 1.5; const hs = this.list.filter(m => m.t.breaker && !m.dead); if (!hs.length) return;
+    const run = [...this.game.world.entities.values()].filter(e => e.rpm && e.type !== 'shaft' && !e.fixed);
+    for (const m of hs) { m.lure = null; let bd = 34; for (const e of run) { const d = Math.hypot(e.x - m.x, e.z - m.z) + Math.abs(e.y - m.y) * 2; if (d < bd) { bd = d; m.lure = e; } } }
+  }
+  // 등 톱니: 체력이 3분의 1씩 깎일 때마다 하나가 멈추고 무릎을 꿇는다
+  gearStop(m) {
+    const g = this.game, n = Math.min(3, Math.floor((1 - m.hp / m.max) * 3 + 1e-6)); if (n <= (m.gears || 0) || n > 2) return; m.gears = n; m.stun = 3; m.kneel = true; m.act = null; sfx('ring'); g.shake = 0.5;
+    g.toast(`등 톱니 ${n}개가 멈췄다. 물레치기가 무릎을 꿇는다.`); g.sayBoss(n === 1 ? '자리, 비었음. 자리, 비었음.' : '내가, 할게. 내가, 다, 할게.');
+  }
+  boss(m, dt, d, dx, dz) {
+    const g = this.game, p = g.player, A = PLACES.ruin; m.act ??= null; const mad = m.hp < m.max * 0.5;
+    if (mad && !m.mad) { m.mad = true; g.toast('물레치기가 더 빨리 노를 젓는다!'); sfx('ring'); for (let i = 0; i < 4; i++) this.spawnAt('rustbug', A.x + R(-8, 8), A.z + R(-8, 8), A.y + 1); }
+    if (p.dead || d > 34) { this.walk(m, dt, A.x + 3, A.z, Math.hypot(A.x + 3 - m.x, A.z - m.z) > 2 ? 2 : 0); if (p.dead) m.hp = Math.min(m.max, m.hp + dt * 60); return; }
+    if (!m.act) {
+      this.walk(m, dt, p.x, p.z, d > 3.4 ? m.t.speed * (mad ? 1.4 : 1) : 0);
+      if (m.cool <= 0) { m.act = d < 5.5 ? 'slam' : Math.random() < 0.5 ? 'charge' : 'volley'; m.at = 0; m.ax = dx / d; m.az = dz / d; m.atk = m.act === 'charge' ? 0 : 0.01; m.did = 0; sfx('beep'); }
+      return;
+    }
+    m.at += dt; const end = () => { m.act = null; m.cool = mad ? 1.1 : 2; };
+    if (m.act === 'slam') {
+      this.walk(m, dt, m.x, m.z, 0); const cx = m.x + m.ax * 3, cz = m.z + m.az * 3; for (let i = 0; i < 3; i++) { const a = R(0, 6.28); g.particles.add(cx + Math.cos(a) * 3.6, m.y + 0.15, cz + Math.sin(a) * 3.6, { col: '#ff5a3a', glow: 1, g: 0, life: 0.25, size: 0.16 }); }
+      if (m.at > 0.75 && !m.did) { m.did = 1; sfx('boom', d); g.shake = 0.6; g.particles.burst(cx, m.y + 0.3, cz, 40, ['#7e9090', '#5f6f70', '#ffd35c'], 8); if (Math.hypot(p.x - cx, p.z - cz) < 3.8 && p.y - m.y < 1.6) p.hurt(m.t.dmg, m.ax, m.az, 10); } if (m.at > 1.2) end();
+    } else if (m.act === 'charge') {
+      if (m.at < 0.8) { m.yaw = turn(m.yaw, Math.atan2(dx, dz), dt * 6); m.ax = dx / d; m.az = dz / d; this.walk(m, dt, m.x, m.z, 0); g.particles.steam(m.x, m.y + 4, m.z, 2); }
+      else { m.vx = m.ax * 13; m.vz = m.az * 13; m.vy -= 24 * dt; move(g.world, m, dt, 1.1); if (!m.did && d < 2.3 && p.y - m.y < 3) { m.did = 1; p.hurt(m.t.dmg * 0.9, m.ax, m.az, 12); g.shake = 0.4; } if (m.at > 1.7 || m.blocked) { if (m.blocked) { g.shake = 0.5; sfx('boom', d); m.stun = 1.6; g.toast('물레치기가 벽에 부딪혀 비틀거린다. 지금이다!'); } end(); } }
+    } else { this.walk(m, dt, m.x, m.z, 0); m.yaw = turn(m.yaw, Math.atan2(dx, dz), dt * 6); const n = mad ? 7 : 4; if (m.at > 0.4 + m.did * 0.22 && m.did < n) { m.did++; this.shoot(m.x, m.y + 3.4, m.z, p.x + R(-1.5, 1.5), p.y + 1, p.z + R(-1.5, 1.5), 13, 13, true); } if (m.at > 0.8 + n * 0.22) end(); }
+  }
+  updateShots(dt) {
+    const g = this.game, p = g.player;
+    this.shots = this.shots.filter(s => {
+      s.t += dt; s.vy -= s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; g.particles.add(s.x, s.y, s.z, { col: s.foe ? '#ffb27a' : '#fff6d8', glow: 1, g: 0, size: s.foe ? 0.2 : 0.12, life: 0.22 });
+      let hit = s.t > 3 || BLOCKS[g.world.get(Math.floor(s.x), Math.floor(s.y), Math.floor(s.z))].solid && s.t > 0.05;
+      if (s.foe) { if (!p.dead && Math.hypot(p.x - s.x, p.y + 0.9 - s.y, p.z - s.z) < 0.85) { p.hurt(s.dmg, s.vx / 14, s.vz / 14); hit = true; } }
+      else for (const m of this.list) if (!m.dead && Math.abs(m.x - s.x) < m.r + 0.35 && Math.abs(m.z - s.z) < m.r + 0.35 && s.y > m.y - 0.2 && s.y < m.y + m.h + 0.3) { this.damage(m, s.dmg, s.vx / 40, s.vz / 40); hit = true; break; }
+      if (hit) g.particles.burst(s.x, s.y, s.z, 7, ['#f1efe9', '#ffd35c'], 3); return !hit;
+    });
+  }
+  folk(dt) {
+    const g = this.game, p = g.player, w = g.world;
+    for (const n of this.npcs) {
+      const d = Math.hypot(p.x - n.x, p.z - n.z); if (d > 60) { n.p.root.visible = false; continue; } n.p.root.visible = true;
+      if (d < 4) { this.walk(n, dt, n.x, n.z, 0); n.yaw = turn(n.yaw, Math.atan2(p.x - n.x, p.z - n.z), dt * 5); }
+      else { if ((n.wait -= dt) <= 0) { n.wait = R(3, 8); n.go = Math.random() < 0.5; n.tx = n.hx + R(-2, 2); n.tz = n.hz + R(-2, 2); } const far = Math.hypot((n.tx ?? n.x) - n.x, (n.tz ?? n.z) - n.z) > 0.3; this.walk(n, dt, n.tx ?? n.x, n.tz ?? n.z, n.go && far ? 1.1 : 0); }
+      n.p.pose(dt, w, { ...n, speed: Math.hypot(n.vx, n.vz) });
+    }
+    const c = this.pal, d = Math.hypot(p.x - c.x, p.z - c.z);
+    if (!g.flags.pal) { c.yaw = 3.14 + Math.sin(g.time * 1.5) * 0.3; c.p.pose(dt, w, { ...c, speed: 0 }); if (Math.random() < dt * 0.8 && d < 16) { sfx('click', d); g.particles.add(c.x, c.y + 1, c.z, { col: '#7fe3d2', glow: 1, g: -0.8 }); } return; }
+    if (d > 18 || Math.abs(c.y - p.y) > 9) { c.x = p.x - Math.sin(p.yaw) * 1.5; c.z = p.z - Math.cos(p.yaw) * 1.5; c.y = p.y + 0.5; c.vy = 0; if (BLOCKS[w.get(Math.floor(c.x), Math.floor(c.y), Math.floor(c.z))].solid) { c.x = p.x; c.z = p.z; } }
+    this.walk(c, dt, p.x, p.z, d > 2.6 ? Math.min(7, 1.5 + d) : 0); if (d < 2.6) c.yaw = turn(c.yaw, Math.atan2(p.x - c.x, p.z - c.z), dt * 4); c.p.pose(dt, w, { ...c, speed: Math.hypot(c.vx, c.vz), air: !c.ground });
+  }
+  // 시선에 걸리는 사람이나 몹. {who, t}
+  pick(o, v, max) {
+    let best = null; const test = (e, type) => { const X = [[e.x - e.r - 0.12, e.x + e.r + 0.12, o.x, v.x], [e.y, e.y + e.h + 0.1, o.y, v.y], [e.z - e.r - 0.12, e.z + e.r + 0.12, o.z, v.z]]; let a = 0, b = max; for (const [lo, hi, p, d] of X) { if (Math.abs(d) < 1e-6) { if (p < lo || p > hi) return; continue; } let t0 = (lo - p) / d, t1 = (hi - p) / d; if (t0 > t1) [t0, t1] = [t1, t0]; a = Math.max(a, t0); b = Math.min(b, t1); } if (a <= b && (!best || a < best.t)) best = { who: e, type, t: a }; };
+    for (const n of this.npcs) test(n, 'npc'); test(this.pal, 'pal'); for (const m of this.list) if (!m.dead) test(m, 'mob'); return best;
+  }
+}

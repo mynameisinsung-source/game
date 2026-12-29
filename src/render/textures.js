@@ -1,0 +1,91 @@
+// 32px 블록 그림을 코드로 그린다. 파일로 바꾸고 싶으면 TILE_IMAGES에 경로를 적으면 된다.
+import * as THREE from 'three';
+import { BLOCKS } from '../data/blocks.js';
+import { rng } from '../world/noise.js';
+
+export const TILE_IMAGES = { /* grass_top: 'assets/textures/grass_top.png' */ };
+const S = 32;
+const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+export const shade = (h, k) => { const c = hex(h).map(v => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k)))); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
+
+function painter(name) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d', { willReadFrequently: true });
+  let s = 7; for (const c of name) s = Math.imul(s, 31) + c.charCodeAt(0); const r = rng(s);
+  const P = {
+    cv, g, r,
+    px(x, y, c, w = 1, h = 1) { g.fillStyle = c; g.fillRect(x, y, w, h); return P; },
+    fill(c) { return P.px(0, 0, c, S, S); },
+    // 얼룩: 이음매 없이 번지는 큰 무늬 + 잔무늬
+    mottle(cols, size = 4) {
+      const n = S / size, a = Array.from({ length: n * n }, () => r());
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const u = x / size, v = y / size, i = u | 0, j = v | 0, fu = u - i, fv = v - j, q = (p, w) => a[(p % n) + (w % n) * n];
+        const t = (q(i, j) * (1 - fu) + q(i + 1, j) * fu) * (1 - fv) + (q(i, j + 1) * (1 - fu) + q(i + 1, j + 1) * fu) * fv;
+        P.px(x, y, cols[Math.min(cols.length - 1, Math.max(0, ((t * 0.75 + r() * 0.35 - 0.05) * cols.length) | 0))]);
+      } return P;
+    },
+    speck(n, cols, w = 1, h = 1) { for (let i = 0; i < n; i++) P.px((r() * S) | 0, (r() * S) | 0, cols[(r() * cols.length) | 0], w, h); return P; },
+    bricks(bw, bh, mortar, light, dark) {
+      for (let y = 0; y < S; y += bh) { const o = ((y / bh) & 1) * (bw >> 1); P.px(0, y + bh - 1, mortar, S, 1); for (let x = -bw; x < S + bw; x += bw) { P.px(x + o + bw - 1, y, mortar, 1, bh); g.globalAlpha = 0.55; P.px(x + o, y, light, bw - 1, 1).px(x + o, y, light, 1, bh - 1).px(x + o, y + bh - 2, dark, bw - 1, 1); g.globalAlpha = r() * 0.25; P.px(x + o, y, r() < 0.5 ? dark : light, bw - 1, bh - 1); g.globalAlpha = 1; } } return P;
+    },
+    frame(l, d, w = 2) { P.px(0, 0, l, S, w).px(0, 0, l, w, S).px(0, S - w, d, S, w).px(S - w, 0, d, w, S); return P; },
+    rivet(x, y, l, d) { return P.px(x, y, d, 3, 3).px(x, y, l, 2, 2); },
+    ore(cols) { for (let i = 0; i < 6; i++) { const x = 3 + ((r() * 22) | 0), y = 3 + ((r() * 22) | 0), w = 3 + ((r() * 4) | 0), h = 3 + ((r() * 3) | 0); P.px(x - 1, y, cols[0], w + 2, h).px(x, y - 1, cols[0], w, h + 2).px(x, y, cols[1], w, h).px(x, y, cols[2], w - 1, h - 1).px(x, y, cols[3], 2, 1); } return P; },
+  };
+  return P;
+}
+const STONE = ['#6c7075', '#787c80', '#858a8d', '#8f9496', '#7e8386'], DIRT = ['#6b4a32', '#7a563a', '#8a6444', '#93704f'], GRASS = ['#4c8a3a', '#589a40', '#66a94a', '#78b855'];
+const orePal = { sunstone: ['#8a5410', '#e08a1c', '#ffc23d', '#fff2a8'], copper: ['#6e3a26', '#b85f3a', '#e58a5c', '#ffc7a0'], iron: ['#6b5548', '#b5937c', '#dcc0aa', '#fff0e2'], zinc: ['#46655a', '#7ea894', '#a9d3be', '#e2fff2'] };
+const planks = P => { P.mottle(['#a37342', '#ad7c49', '#b88652', '#c0905b'], 8); for (let y = 0; y < 4; y++) { P.px(0, y * 8 + 7, '#6d4826', S, 1).px(0, y * 8, '#cfa06a', S, 1).px((y * 13 + 5) % S, y * 8, '#6d4826', 1, 8); for (let i = 0; i < 5; i++) P.px((P.r() * S) | 0, y * 8 + 2 + ((P.r() * 4) | 0), '#94663a', 3 + P.r() * 7, 1); P.px((y * 13 + 7) % S, y * 8 + 3, '#4b4038', 1, 2); } };
+const flower = (c, d) => P => { for (let y = 14; y < S; y++) P.px(15 + Math.round(Math.sin(y / 5)), y, '#3f7d34', 2, 1); P.px(10, 22, '#4f9540', 5, 2).px(18, 25, '#4f9540', 5, 2); P.px(12, 6, c, 8, 8).px(10, 8, c, 12, 4).px(14, 4, c, 4, 12).px(12, 11, d, 8, 2).px(14, 8, '#ffe27a', 4, 4); };
+const blades = (P, cols, n, lo, hi) => { for (let i = 0; i < n; i++) { let x = 2 + P.r() * 28, dx = (P.r() - 0.5) * 0.5; const h = lo + P.r() * (hi - lo); for (let y = 0; y < h; y++) { P.px(x | 0, S - 1 - y, cols[Math.min(cols.length - 1, (y / hi * cols.length) | 0)], y < h * 0.6 ? 2 : 1, 1); x += dx; } } };
+const PAINT = {
+  grass_top: P => P.mottle(GRASS, 4).speck(46, ['#86c662', '#437c33'], 1, 2),
+  dirt: P => P.mottle(DIRT, 4).speck(16, ['#a5825f', '#5a3d29'], 2, 1),
+  grass_side: P => { PAINT.dirt(P); for (let x = 0; x < S; x++) { const h = 6 + ((Math.sin(x * 0.9) + P.r() * 2.4) * 1.6 | 0); for (let y = 0; y < h; y++) P.px(x, y, GRASS[Math.max(0, 3 - ((y / h * 4) | 0))]); P.px(x, h, '#4a3322'); } },
+  stone: P => P.mottle(STONE, 8).speck(12, ['#5f6367'], 5, 1).speck(10, ['#9ea3a4'], 3, 1),
+  cobble: P => { P.fill('#55595d'); for (const [x, y, w, h] of [[0, 1, 9, 8], [11, 0, 10, 7], [23, 1, 8, 9], [1, 11, 12, 8], [15, 9, 7, 9], [24, 12, 8, 8], [0, 21, 8, 9], [10, 20, 11, 6], [10, 28, 10, 4], [23, 22, 8, 9]]) { const c = STONE[(P.r() * 5) | 0]; P.px(x + 1, y, c, w - 2, h).px(x, y + 1, c, w, h - 2).px(x + 1, y, shade(c, 0.25), w - 2, 1).px(x, y + 1, shade(c, 0.15), 1, h - 2).px(x + 1, y + h - 1, shade(c, -0.25), w - 2, 1); } },
+  sand: P => P.mottle(['#dcc48c', '#e4cf9a', '#ebd9a8', '#e0ca92'], 8).speck(30, ['#c9ae74', '#f5e8c0'], 1, 1),
+  log: P => { for (let x = 0; x < S; x++) { const c = ['#5e4229', '#6e4f32', '#7b5a3a', '#523821'][((Math.sin(x * 1.3) + 1) * 1.4 + P.r() * 1.2) | 0]; P.px(x, 0, c, 1, S); } P.speck(26, ['#46301c'], 1, 6).speck(14, ['#8f6c48'], 1, 4); },
+  log_top: P => { P.fill('#6e4f32'); for (let i = 3; i < 16; i++) P.px(i, i, i % 3 ? '#c39a66' : '#a37a4a', S - i * 2, S - i * 2); },
+  leaves: P => { P.mottle(['#2f6b2c', '#3b7d34', '#498e3d', '#5aa049'], 4).speck(40, ['#214f22'], 2, 2).speck(34, ['#74b85a'], 2, 1); },
+  planks, water: P => P.fill('#3f86c4'),
+  sunstone_ore: P => { PAINT.stone(P); P.ore(orePal.sunstone); }, copper_ore: P => { PAINT.stone(P); P.ore(orePal.copper); },
+  iron_ore: P => { PAINT.stone(P); P.ore(orePal.iron); }, zinc_ore: P => { PAINT.stone(P); P.ore(orePal.zinc); },
+  brick: P => P.mottle(['#a2513d', '#ad5a44', '#b8654c'], 8).bricks(16, 8, '#c9b8a4', '#d98a6c', '#7c3929'),
+  glass: P => { P.frame('#d8f0f2', '#9cc4ca', 2); P.g.globalAlpha = 0.6; for (let i = 0; i < 8; i++) P.px(6 + i, 14 - i, '#ffffff', 2, 1).px(16 + i, 24 - i, '#ffffff', 1, 1); P.g.globalAlpha = 1; },
+  snow: P => P.mottle(['#e6eef5', '#f0f6fa', '#fafdff'], 8).speck(12, ['#d3e0ec'], 2, 1),
+  lamp: P => { P.mottle(['#ffc64a', '#ffd970', '#ffeaa0'], 8).frame('#d9a24a', '#8a5a24', 3); P.px(14, 3, '#a8712f', 4, 26).px(3, 14, '#a8712f', 26, 4); for (const a of [1, 28]) for (const b of [1, 28]) P.rivet(a, b, '#ffe6a6', '#6b431a'); },
+  tallgrass: P => blades(P, ['#3f7a31', '#57983f', '#79b852'], 16, 12, 26),
+  flower_red: flower('#e4483f', '#a82c2a'), flower_blue: flower('#5f7fe8', '#3c55b4'),
+  berry_bush: P => { for (let i = 0; i < 90; i++) { const a = P.r() * 6.3, d = P.r() * 12; P.px(15 + Math.cos(a) * d, 19 + Math.sin(a) * d * 0.95, ['#2f6b2c', '#3f8036', '#549a45'][(P.r() * 3) | 0], 4, 3); } for (let i = 0; i < 9; i++) { const x = 5 + P.r() * 21, y = 10 + P.r() * 17; P.px(x, y, '#c42f4e', 3, 3).px(x, y, '#ff8aa0', 1, 1); } },
+  ruin_brick: P => P.mottle(['#4d5a5c', '#566567', '#5f6f70', '#4a6260'], 8).bricks(16, 16, '#2c3638', '#7e9090', '#38464a').speck(10, ['#5f8a68', '#4b7a58'], 4, 2),
+  casing: P => { P.mottle(['#b8863a', '#c49242', '#cf9e4c'], 8).frame('#f0cd7c', '#7a5220', 3); P.px(8, 8, '#8f6428', 16, 16).px(9, 9, '#d9a955', 14, 14).px(9, 22, '#a87930', 14, 1); for (const a of [4, 25]) for (const b of [4, 25]) P.rivet(a, b, '#ffe9ae', '#6b461a'); },
+  torch: P => P.px(14, 12, '#7b5a3a', 4, 20).px(14, 12, '#9a7650', 1, 20).px(13, 7, '#ff9a2e', 6, 6).px(14, 4, '#ffc94d', 4, 7).px(15, 6, '#fff6c8', 2, 5),
+  path: P => P.mottle(['#a88a5e', '#b39568', '#bfa275'], 4).speck(22, ['#8d7049', '#cdb58a'], 3, 2),
+  roof: P => { P.fill('#24504f'); for (let y = 0; y < 4; y++) for (let x = -1; x < 5; x++) { const X = x * 8 + (y & 1) * 4, c = ['#2f6a67', '#37766f', '#2b615f'][(P.r() * 3) | 0]; P.px(X, y * 8, c, 7, 7).px(X, y * 8, shade(c, 0.22), 7, 1).px(X + 1, y * 8 + 7, shade(c, -0.1), 5, 1); } },
+  bedrock: P => P.mottle(['#26282c', '#34373c', '#44474d', '#1c1d20'], 4),
+  altar: P => { PAINT.ruin_brick(P); P.px(6, 8, '#2c3638', 20, 18).px(8, 10, '#7fe3d2', 16, 2).px(8, 22, '#7fe3d2', 16, 2).px(15, 10, '#c9fff4', 2, 14); },
+  altar_top: P => { PAINT.casing(P); P.px(13, 7, '#10201f', 6, 9).px(14, 14, '#10201f', 4, 10).px(15, 9, '#7fe3d2', 2, 12); },
+  wheat: P => { blades(P, ['#8a8a34', '#b59a3a', '#d9b548'], 9, 20, 27); for (let i = 0; i < 8; i++) { const x = 2 + i * 3.6, y = 2 + P.r() * 5; for (let k = 0; k < 5; k++) P.px(x, y + k * 2, k & 1 ? '#f2d26c' : '#d9a93a', 3, 2); } },
+  sprout: P => blades(P, ['#4c8a3a', '#7dbb52'], 7, 5, 11),
+  farmland: P => { P.mottle(['#4f3422', '#5b3d29', '#674731'], 4); for (let y = 2; y < S; y += 8) P.px(0, y, '#3c2718', S, 3).px(0, y + 3, '#7b5a40', S, 1); },
+};
+for (const k in orePal) PAINT['vein_' + k] = P => { const c = orePal[k]; P.mottle([c[0], c[1], shade(c[1], 0.1), c[2]], 8).speck(16, [c[3]], 2, 2).speck(12, [shade(c[0], -0.35)], 6, 2).speck(8, [c[3]], 4, 1); };
+
+export const TILE = {}, TILE_CANVAS = [];
+for (const b of BLOCKS) if (b.kind !== 'air' && b.kind !== 'entity') for (const t of Object.values(b.tiles)) if (!(t in TILE)) TILE[t] = Object.keys(TILE).length;
+
+export async function buildTiles() {
+  const names = Object.keys(TILE), data = new Uint8Array(names.length * S * S * 4);
+  for (const n of names) {
+    const P = painter(n); (PAINT[n] || (P => P.fill('#f0f')))(P);
+    if (TILE_IMAGES[n]) try { const im = new Image(); im.src = TILE_IMAGES[n]; await im.decode(); P.g.clearRect(0, 0, S, S); P.g.imageSmoothingEnabled = false; P.g.drawImage(im, 0, 0, S, S); } catch { console.warn('그림을 못 읽음:', n); }
+    const im = P.g.getImageData(0, 0, S, S).data;
+    if (n === 'leaves') for (let i = 3; i < im.length; i += 4) im[i] = 255;
+    data.set(im, TILE[n] * S * S * 4); TILE_CANVAS[TILE[n]] = P.cv;
+  }
+  const t = new THREE.DataArrayTexture(data, S, S, names.length);
+  Object.assign(t, { colorSpace: THREE.SRGBColorSpace, magFilter: THREE.NearestFilter, minFilter: THREE.NearestMipmapLinearFilter, generateMipmaps: true, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, flipY: false, needsUpdate: true });
+  return t;
+}

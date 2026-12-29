@@ -1,0 +1,54 @@
+// 블록 정의. id는 저장 파일에 남으므로 순서를 바꾸지 말고 뒤에만 추가하세요.
+// kind: cube | cross(풀·꽃) | water | entity(기계가 들어 있는 칸)
+const list = [];
+const add = (key, name, o = {}) => {
+  const t = o.tiles ?? key;
+  const tiles = typeof t === 'string' ? { top: t, side: t, bottom: t } : t;
+  list.push({ id: list.length, key, name, kind: 'cube', opaque: true, solid: true, hard: 1, tool: null, tier: 0, light: 0, drop: key, ...o, tiles });
+};
+const cross = { kind: 'cross', opaque: false, solid: false, hard: 0.05 };
+const wood = { tool: 'axe', hard: 1.6 };
+const rock = (hard, tier) => ({ tool: 'pick', hard, tier });
+
+add('air', '공기', { kind: 'air', opaque: false, solid: false, drop: null });
+add('grass', '풀밭', { hard: 0.7, drop: 'dirt', tiles: { top: 'grass_top', side: 'grass_side', bottom: 'dirt' } });
+add('dirt', '흙', { hard: 0.6 });
+add('stone', '돌', { ...rock(2.4, 1), drop: 'cobble' });
+add('cobble', '조약돌', rock(2.4, 1));
+add('sand', '모래', { hard: 0.6 });
+add('water', '물', { kind: 'water', opaque: false, solid: false, drop: null, hard: Infinity });
+add('log', '통나무', { ...wood, tiles: { top: 'log_top', side: 'log', bottom: 'log_top' } });
+add('leaves', '나뭇잎', { hard: 0.25, drop: null });
+add('planks', '나무판자', wood);
+add('sunstone_ore', '볕돌 광석', { ...rock(2.8, 1), drop: 'sunstone', light: 4 });
+add('copper_ore', '구리 광석', { ...rock(3, 1), drop: 'raw_copper' });
+add('iron_ore', '쇠 광석', { ...rock(3.4, 2), drop: 'raw_iron' });
+add('zinc_ore', '아연 광석', { ...rock(3.4, 2), drop: 'raw_zinc' });
+add('brick', '벽돌', rock(2.4, 1));
+add('glass', '유리', { opaque: false, hard: 0.4, kind: 'glass' });
+add('snow', '눈', { hard: 0.4 });
+add('lamp', '볕돌 등', { hard: 0.6, light: 15 });
+add('tallgrass', '긴 풀', { ...cross, drop: null });
+add('flower_red', '붉은 꽃', cross);
+add('flower_blue', '푸른 꽃', cross);
+add('berry_bush', '산딸기 덤불', { ...cross, drop: 'berry', regrow: 'berry_bush' });
+add('vein_copper', '구리 광맥', { ...rock(9, 1), drop: 'raw_copper', vein: true });
+add('vein_iron', '쇠 광맥', { ...rock(9, 2), drop: 'raw_iron', vein: true });
+add('vein_zinc', '아연 광맥', { ...rock(9, 2), drop: 'raw_zinc', vein: true });
+add('vein_sunstone', '볕돌 광맥', { ...rock(9, 1), drop: 'sunstone', vein: true, light: 7 });
+add('ruin_brick', '감개터 벽돌', rock(4, 2));
+add('casing', '놋쇠 외장', rock(2, 1));
+add('torch', '횃불', { ...cross, light: 14 });
+add('path', '다진 길', { hard: 0.7, drop: 'dirt', tiles: { top: 'path', side: 'dirt', bottom: 'dirt' } });
+add('roof', '기와', rock(1.6, 1));
+add('bedrock', '바닥돌', { hard: Infinity, drop: null });
+add('altar', '감개 받침', { hard: Infinity, drop: null, light: 9, tiles: { top: 'altar_top', side: 'altar', bottom: 'altar' } });
+add('entity', '기계', { kind: 'entity', opaque: false, solid: true, drop: null });
+add('wheat', '밀', { ...cross, drop: 'wheat', regrow: 'wheat' });
+add('sprout', '새싹', { ...cross, drop: null, hard: Infinity });
+add('farmland', '밭', { hard: 0.6, drop: 'dirt', tiles: { top: 'farmland', side: 'dirt', bottom: 'dirt' } });
+
+add('rubble', '무너진 돌', { hard: 0.9, drop: 'cobble', tiles: 'cobble' });
+
+export const BLOCKS = list;
+export const B = Object.fromEntries(list.map(b => [b.key, b.id]));

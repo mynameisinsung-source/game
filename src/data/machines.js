@@ -1,0 +1,25 @@
+// 기계 정의. place: 'axis'(축 방향으로 놓임) | 'face'(바라보는 방향으로 놓임)
+// load: 16rpm 기준 부하, cap: 동력원이 버티는 부하, rpm: 동력원 기본 회전수
+export const MACHINES = {
+  shaft: { name: '축', place: 'axis', load: 0, desc: '회전을 곧게 전달한다.' },
+  cog: { name: '톱니', place: 'axis', load: 0, desc: '옆 톱니와 맞물려 회전을 반대로 전달한다.' },
+  big_cog: { name: '큰 톱니', place: 'axis', load: 0, desc: '대각선의 작은 톱니를 두 배 빠르게 돌린다.' },
+  gearbox: { name: '기어 상자', place: 'face', load: 0, desc: '여섯 방향으로 회전을 나눈다.' },
+  crank: { name: '손잡이 돌림대', place: 'axis', source: true, rpm: 16, cap: 60, load: 0, desc: '사용하면 잠시 동안 돌아간다.' },
+  waterwheel: { name: '물레', place: 'axis', source: true, rpm: 16, cap: 180, load: 0, desc: '바로 옆이나 아래에 물이 있으면 스스로 돈다.' },
+  windmill: { name: '풍차', place: 'axis', source: true, rpm: 16, cap: 300, load: 0, desc: '높은 곳일수록 빠르게 돈다.' },
+  steam_engine: { name: '증기 기관', place: 'face', source: true, rpm: 32, cap: 1200, load: 0, desc: '볕돌을 태워 큰 힘을 낸다. 벨트로 연료를 넣을 수 있다.' },
+  belt: { name: '벨트', place: 'face', load: 2, desc: '도는 기계에 붙거나 옆에서 축을 받으면 물건을 화살표 쪽으로 나른다.' },
+  chest: { name: '상자', place: 'face', desc: '물건을 보관한다. 벨트로 넣을 수 있다.' },
+  funnel: { name: '투입구', place: 'face', desc: '뒤쪽 상자에서 물건을 꺼내 앞으로 보낸다. 동력이 필요 없다.' },
+  splitter: { name: '분배기', place: 'face', desc: '들어온 물건을 앞·왼쪽·오른쪽으로 번갈아 보낸다.' },
+  trade_box: { name: '교역 상자', place: 'face', desc: '넣은 물건이 팔려 동전과 경험치가 된다.' },
+  furnace: { name: '화로', place: 'face', desc: '연료를 태워 광석을 주괴로 녹인다.' },
+  millstone: { name: '맷돌', place: 'face', load: 40, desc: '밀은 밀가루로, 원석은 두 배의 가루로 간다.' },
+  press: { name: '누름틀', place: 'face', load: 48, desc: '주괴를 눌러 판으로 만든다.' },
+  drill: { name: '굴착기', place: 'face', load: 40, desc: '앞의 블록을 캐서 뒤로 내보낸다. 광맥은 마르지 않는다.' },
+  assembler: { name: '조립기', place: 'face', load: 56, desc: '고른 물건을 자동으로 조립한다.' },
+  turret: { name: '태엽 포탑', place: 'face', load: 32, desc: '회전하는 동안 가까운 적을 쏜다.' },
+};
+// 방향 번호: 0:+x 1:-x 2:+y 3:-y 4:+z 5:-z (d^1 = 반대, d>>1 = 축)
+export const DIR = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];

@@ -6,7 +6,6 @@ import { MACHINES } from '../data/machines.js';
 // 여기 적힌 이름은 assets/models/hi/ (PC)와 assets/models/lite/ (휴대폰)에서 GLB를 읽는다. 지우면 임시 도형을 쓴다.
 //   기계: 1칸 크기, 가운데가 원점, 앞은 +X, 회전축은 X.  캐릭터: 발밑이 원점, 앞은 +Z.
 export const MODEL_FILES = [
-  'mirror', 'sunpot', 'steam_pipe', 'pump', 'skylens', 'lightlock', 'ticker', 'brace', 'npc_ullim', 'oldspring', 'pulse', 'speedlock', 'steadylock', 'springhead',
   // 손에 드는 것: held_hand는 오른손과 팔뚝, 나머지는 held_<물건 이름>. 쥐는 자리가 원점, 위가 +Y, 팔꿈치는 +Z
   'held_hand', 'held_wrench', 'held_wood_pick', 'held_copper_pick', 'held_iron_pick', 'held_brass_pick', 'held_copper_axe', 'held_iron_axe', 'held_wood_sword', 'held_copper_sword', 'held_iron_sword', 'held_brass_sword', 'held_steam_gun', 'held_big_hammer', 'held_hour_lance',
   'shaft', 'cog', 'big_cog', 'gearbox', 'crank', 'waterwheel', 'windmill', 'steam_engine', 'belt', 'chest', 'funnel', 'splitter', 'sorter', 'lift', 'trade_box', 'furnace', 'millstone', 'press', 'drill', 'assembler', 'turret',
@@ -18,6 +17,7 @@ export const MODEL_FILES = [
   'npc_seorin', 'npc_eungyeol', 'npc_haeon', 'bighand', 'smallhand', 'patrol', 'cart', 'depot', 'signal', 'streetlamp', 'sunlamp', 'brake', 'chained',
   'npc_lampman', 'npc_jeongi', 'npc_guard', 'npc_worker', 'npc_citizen',
   'npc_shwim', 'nureum', 'glassbug',
+  'mirror', 'sunpot', 'steam_pipe', 'pump', 'skylens', 'lightlock', 'ticker', 'brace', 'npc_ullim', 'oldspring', 'pulse', 'speedlock', 'steadylock', 'springhead',
   'npc_dodam', 'listen_chair', 'firstbell',
 ];
 // 1막에서 바로 쓰는 것. 새로 시작하면 이것만 받고 들어가고, 나머지는 노는 동안 받는다

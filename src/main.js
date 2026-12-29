@@ -39,7 +39,7 @@ const terrain = new Terrain(scene, game.world), machines = new MachineView(scene
 for (let left = 1, i = 0; left > 0 && i < 60; i++) { left = terrain.update(game.player.x, game.player.z, 40); progress(Math.min(0.99, 0.62 + i * 0.02)); await tick(); }
 
 // 뒤 막의 모델은 노는 동안 하나씩 받는다. 다른 지역으로 떠나기 전에는 다 받을 때까지 기다린다
-let lateDone = 1; const late = early ? (lateDone = 0, loadModels(set, r => { lateDone = r; }, MODEL_FILES.filter(k => !FIRST_MODELS.includes(k)), k => { if (MACHINE_MODELS[k]) { machines.renew(k); if (ITEMS[k]) buildIcons(renderer, [k]); } })).catch(e => console.warn(e)) : null;
+let lateDone = 1; const late = early ? (lateDone = 0, loadModels(set, r => { lateDone = r; }, MODEL_FILES.filter(k => !FIRST_MODELS.includes(k)), k => { if (MACHINE_MODELS[k]) { machines.renew(k); if (ITEMS[k]) buildIcons(renderer, [k]); } }).then(() => game.emit('inv', {}))).catch(e => console.warn(e)) : null;
 // ---- 화면 상태
 let playing = false, busy = false;
 const ui = new UI({

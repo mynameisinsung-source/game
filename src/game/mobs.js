@@ -98,7 +98,7 @@ export class Mobs {
   shoot(x, y, z, tx, ty, tz, speed, dmg, foe) { const d = Math.hypot(tx - x, ty - y, tz - z) || 1; this.shots.push({ x, y, z, vx: (tx - x) / d * speed, vy: (ty - y) / d * speed + (foe ? d * 0.12 : 0), vz: (tz - z) / d * speed, dmg, foe, t: 0, g: foe ? 3 : 0 }); sfx('shoot', this.game.dist({ x, y, z })); }
   nearest(x, y, z, r) { let best = null, bd = r; for (const m of this.list) { if (m.dead || m.calm || m.t.passive) continue; const d = Math.hypot(m.x - x, m.y + m.h / 2 - y, m.z - z); if (d < bd) { bd = d; best = m; } } return best; }
   update(dt) {
-    const g = this.game, p = g.player, w = g.world, safe = p.y > 24 && Math.hypot(p.x - g.places.village.x, p.z - g.places.village.z) < (REGIONS[g.region].safe || 0); this.spawn(dt); if (g.region === 'noon') hands.clock(this, dt); this.targets(dt);
+    const g = this.game, p = g.player, w = g.world, safe = p.y > 24 && Math.hypot(p.x - g.places.village.x, p.z - g.places.village.z) < (REGIONS[g.region].safe || 0); this.spawn(dt); if (g.region === 'noon') hands.clock(this, dt); this.targets(dt); this.apart(dt);
     for (const m of this.list) {
       m.flash = Math.max(0, m.flash - dt * 4); if (m.dead) { m.dead += dt; m.vx = m.vz = 0; m.vy -= 24 * dt; move(w, m, dt); m.p.pose(dt, w, { ...m, speed: 0 }); if (m.dead > 1.1) { m.p.remove(); m.gone = true; } continue; }
       const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz), dy = p.y - m.y; if (d > 70 && !m.t.boss) { m.p.remove(); m.gone = true; continue; }
@@ -111,7 +111,7 @@ export class Mobs {
           const td = Math.hypot(tgt.x + 0.5 - m.x, tgt.z + 0.5 - m.z); m.ty = tgt.y + 0.4; this.walk(m, dt, tgt.x + 0.5, tgt.z + 0.5, td > 1.5 ? m.t.speed : 0);
           if (td < 2 && m.cool <= 0) { m.cool = m.t.rate; m.atk = 0.01; tgt.hp = (tgt.hp ?? 160) - 20; g.particles.burst(tgt.x + 0.5, tgt.y + 0.8, tgt.z + 0.5, 8, ['#ffd35c', '#a8784a'], 3); sfx('hit', g.dist(m)); g.emit('siege', { e: tgt }); if (tgt.hp <= 0) g.breakMachine(tgt, true); }
         } else if (sees) {
-          m.ty = p.y + (d < 5 ? 0.3 : 3); const stop = m.t.ranged ? 8 : m.t.reach * 0.75; this.walk(m, dt, p.x, p.z, d > stop ? m.t.speed : m.t.ranged && d < 5 ? -m.t.speed : 0); m.yaw = turn(m.yaw, Math.atan2(dx, dz), dt * 8);
+          m.ty = p.y + (d < 5 ? 0.3 : 3); const stop = m.t.ranged ? 8 : m.t.reach * 0.75; this.walk(m, dt, p.x, p.z, d > stop ? m.t.speed : m.t.ranged && d < 5 ? -m.t.speed : d < 1.35 && !m.t.beat ? -m.t.speed * 0.7 : 0); m.yaw = turn(m.yaw, Math.atan2(dx, dz), dt * 8);
           if (m.cool <= 0 && d < m.t.reach && Math.abs(dy) < 2.4 + (m.t.ranged ? 6 : 0)) { m.cool = m.t.rate; m.atk = 0.01; if (m.t.ranged) this.shoot(m.x, m.y + 1.2, m.z, p.x, p.y + 1, p.z, 11, m.t.dmg * m.k, true); else { m.strike = m.t.beat ? 0.6 : m.kind === 'hollow' ? 0.45 : 0.32; if (m.t.beat) m.cool = 1.6 - ((g.time % 1.6) < 0.2 ? 0 : g.time % 1.6) + 0.4; g.particles.burst(m.x, m.y + m.h + 0.15, m.z, 5, ['#ff5a3a', '#ffd35c'], 1.2, { glow: 1 }); } }
         } else { if ((m.wander -= dt) <= 0) { m.wander = R(2, 5); m.go = Math.random() < 0.6; m.tx = m.x + R(-7, 7); m.tz = m.z + R(-7, 7); if (m.t.fly) m.ty = w.top(Math.min(190, Math.max(1, m.tx | 0)), Math.min(190, Math.max(1, m.tz | 0))) + R(4, 8); } this.walk(m, dt, m.tx ?? m.x, m.tz ?? m.z, m.go ? m.t.speed * 0.4 : 0); }
         if (m.strike > 0 && (m.strike -= dt) <= 0 && 1) { if (m.t.beat) { sfx('hammer', d); g.particles.burst(m.x + Math.sin(m.yaw) * 1.3, m.y + 0.1, m.z + Math.cos(m.yaw) * 1.3, 10, ['#a45c40', '#cf8d63'], 4); } if (d < m.t.reach + 0.4 && Math.abs(dy) < 2) p.hurt(m.t.dmg * m.k, dx / (d || 1), dz / (d || 1)); }
@@ -121,6 +121,11 @@ export class Mobs {
       m.p.pose(dt, w, { ...m, speed: Math.hypot(m.vx, m.vz), attack: m.atk, air: false });
     }
     this.list = this.list.filter(m => !m.gone); this.updateShots(dt); this.folk(dt);
+  }
+  // 떼로 몰려와도 서로 겹치지 않게 밀어낸다
+  apart(dt) {
+    const L = this.list.filter(m => !m.dead && !m.t.boss && !m.t.duo && m.vx !== undefined);
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d > 1.15 || Math.abs(a.y - b.y) > 1.6) continue; const k = (1.15 - d) * 45 * dt, ux = d > 0.01 ? dx / d : 1, uz = d > 0.01 ? dz / d : 0; a.vx -= ux * k; a.vz -= uz * k; b.vx += ux * k; b.vz += uz * k; }
   }
   // 헛돌이가 끌려갈 돌아가는 기계 찾기 (가끔만)
   targets(dt) {

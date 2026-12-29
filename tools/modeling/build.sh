@@ -7,8 +7,8 @@ set -e; cd "$(dirname "$0")"; PY=${PY:-python3}; export TEX=${TEX:-$PWD/textures
 run() { s=$1; shift; printf '%s\n' "$@" | xargs -P4 -I{} $PY $s.py {}; }
 if [ $# -gt 0 ]; then run "$@"; exit; fi
 names() { $PY -c "import sys; sys.argv=['x']; import $1; print(*$1.A)"; }
-run humans $(names humans); run robots $(names robots); run bosses mulle_chigi dotdeung nureum big_hand small_hand juwodami batchim rust_bug rust_blob patrol_lamp glass_scorpion
+run humans ieum makdong guwol kongi narae eungyeol seorin dodam haeon; run robots $(names robots); run bosses mulle_chigi dotdeung nureum big_hand small_hand juwodami batchim rust_bug rust_blob patrol_lamp glass_scorpion
 run machines $(names machines); run blocks $(names blocks); run props $(names props)
-export PRE=game; run humans ieum makdong guwol kongi; run bosses ttalkkak worker rust_bug boiler sheep mulle_chigi
+export PRE=game; run humans ieum makdong guwol kongi hansol duri courier; run bosses ttalkkak worker rust_bug boiler sheep mulle_chigi
 M=../../assets/models; for d in characters machines props village; do node optimize.mjs out/$d $M/library/$d library; done
 node optimize.mjs out/game $M game

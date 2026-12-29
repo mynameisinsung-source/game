@@ -1,8 +1,8 @@
 # 3D 모델
 
-`docs/story/`의 외형 설명을 보고 만든 GLB 모델 120개입니다. 모두 Blender(bpy) 스크립트로 만들었고, 원본 스크립트는 `tools/modeling/`에 있습니다.
+`docs/story/`의 외형 설명을 보고 만든 GLB 모델 131개입니다. 모두 Blender(bpy) 스크립트로 만들었고, 원본 스크립트는 `tools/modeling/`에 있습니다.
 
-> 사람 캐릭터(이음, 배막동, 구월, 콩이, 나래, 표은결, 서린, 도담, 해온)는 **임시 모델**입니다. Higgsfield로 만든 모델이 준비되면 같은 파일 이름과 동작 이름으로 바꿔 넣으면 됩니다.
+> 사람 캐릭터(이음, 배막동, 구월, 콩이, 나래, 표은결, 서린, 도담, 해온, 한솔, 두리, 배달꾼)는 **임시 모델**입니다. Higgsfield로 만든 모델이 준비되면 같은 파일 이름과 동작 이름으로 바꿔 넣으면 됩니다.
 
 | 폴더 | 내용 |
 |---|---|
@@ -61,6 +61,26 @@
 | `turret.glb` | 1.13 × 0.92 × 0.93 | 9,048 | part1_gun |
 | `waterwheel.glb` | 1.00 × 2.68 × 2.68 | 16,348 | spin_wheel |
 | `windmill.glb` | 1.17 × 6.64 × 6.47 | 14,676 | spin_rotor |
+
+## 게임용: 2막 바람턱
+
+![2막](../../docs/models/act2.jpg)
+
+| 파일 | 크기 | 삼각형 | 동작·움직이는 조각 |
+|---|---|---|---|
+| `fan.glb` | 1.09 × 1.01 × 1.01 | 11,496 | 바람개비: spin_blades |
+| `flywheel.glb` | 1.00 × 2.10 × 2.10 | 11,652 | 고름바퀴: spin_wheel |
+| `spinlamp.glb` | 1.00 × 1.06 × 0.84 | 8,408 | 돌림등: part1_glow |
+| `mast.glb` | 0.94 × 2.63 × 0.80 | 7,572 | 줄기둥: part1_pulley |
+| `winch.glb` | 0.98 × 1.12 × 0.95 | 12,204 | 손감개: spin_handle |
+| `recorder.glb` | 0.96 × 0.99 × 1.03 | 9,912 | 기록통: spin_drum |
+| `lockbox.glb` | 0.95 × 0.99 × 0.90 | 8,764 | 태엽 자물쇠 상자 |
+| `signpost.glb` | 1.13 × 2.07 × 0.90 | 1,636 | 길목 이정표 |
+| `npc_hansol.glb` | 0.52 × 1.76 × 0.37 | 31,120 | 한솔: hit, idle, sit, talk, walk, wind_down |
+| `npc_duri.glb` | 0.49 × 1.54 × 0.58 | 36,306 | 두리: hit, idle, talk, walk, wind_down |
+| `npc_courier.glb` | 0.57 × 1.72 × 0.53 | 36,296 | 배달꾼: attack, hit, idle, jump, run, talk, walk, wind_down, work |
+
+줄기둥과 이정표는 바닥이 칸의 아래면이고 위로 칸을 넘어갑니다. 고름바퀴는 지름 2.1m입니다.
 
 ## 캐릭터
 

@@ -187,14 +187,19 @@ export class Puppet {
 }
 // ---- 입자
 export class Particles {
-  constructor(scene) { this.cap = 500; this.a = []; this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), this.cap); this.mesh.frustumCulled = false; this.mesh.setColorAt(0, new THREE.Color()); scene.add(this.mesh); this.c = new THREE.Color(); this.day = 1; }
+  constructor(scene) { this.cap = 500; this.a = []; this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), this.cap); this.mesh.frustumCulled = false; this.mesh.setColorAt(0, new THREE.Color()); scene.add(this.mesh); this.c = new THREE.Color(); this.day = 1;
+    // 커지며 사라지는 것(김, 연기, 먼지)은 카메라를 보는 부드러운 뭉치로 그린다
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); this.pA = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 4), 4); this.pB = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 4), 4); g.setAttribute('aP', this.pA); g.setAttribute('aC', this.pB); g.instanceCount = 0;
+    this.puff = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: `attribute vec4 aP, aC; varying vec2 vU; varying vec4 vC; void main(){ vU = position.xy; vC = aC; float a = fract(aP.x * 7.3 + aP.z * 3.1) * 6.28; vec2 q = mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy; vec4 m = viewMatrix * vec4(aP.xyz, 1.0); m.xy += q * aP.w; gl_Position = projectionMatrix * m; }`, fragmentShader: `varying vec2 vU; varying vec4 vC; void main(){ float d = length(vU) + 0.13 * sin(atan(vU.y, vU.x) * 5.0 + vC.a * 4.0) * length(vU); float a = smoothstep(1.0, 0.15, d) * vC.a; if (a < 0.01) discard; gl_FragColor = vec4(vC.rgb * (0.88 + 0.12 * vU.y), a);\n#include <colorspace_fragment>\n}` })); this.puff.frustumCulled = false; this.puff.renderOrder = 5; scene.add(this.puff); }
   add(x, y, z, o) { if (this.a.length >= this.cap) this.a.shift(); this.a.push({ x, y, z, vx: 0, vy: 0, vz: 0, g: 9, life: 0.7, size: 0.1, grow: 0, col: '#fff', t: 0, ...o }); }
   burst(x, y, z, n, cols, sp = 2.5, o = {}) { for (let i = 0; i < n; i++) this.add(x + (Math.random() - 0.5) * 0.5, y + (Math.random() - 0.5) * 0.5, z + (Math.random() - 0.5) * 0.5, { vx: (Math.random() - 0.5) * sp, vy: Math.random() * sp, vz: (Math.random() - 0.5) * sp, col: cols[(Math.random() * cols.length) | 0], size: 0.05 + Math.random() * 0.08, life: 0.4 + Math.random() * 0.5, ...o }); }
   steam(x, y, z, k = 1) { this.add(x + (Math.random() - 0.5) * 0.15, y, z + (Math.random() - 0.5) * 0.15, { vx: (Math.random() - 0.5) * 0.3, vy: 0.8 + Math.random() * 0.5, vz: (Math.random() - 0.5) * 0.3, g: -0.3, size: 0.09 * k, grow: 0.28 * k, life: 1.3, col: '#f1efe9' }); }
   update(dt, eye) {
-    let n = 0; this.a = this.a.filter(p => (p.t += dt) < p.life);
+    let n = 0, u = 0; this.a = this.a.filter(p => (p.t += dt) < p.life);
     for (const p of this.a) { p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const k = p.t / p.life, near = eye ? Math.min(1, Math.max(0, Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) - 0.5)) : 1, s = (p.size + p.grow * k) * (k > 0.6 ? (1 - k) / 0.4 : 1) * near; // 눈앞의 입자는 화면을 가리지 않게 줄인다
+      if (p.grow > 0) { const z = (p.size + p.grow * k) * 1.25 * near; this.c.set(p.col); if (!p.glow) this.c.multiplyScalar(0.25 + 0.75 * this.day); this.pA.setXYZW(u, p.x, p.y, p.z, z); this.pB.setXYZW(u++, this.c.r, this.c.g, this.c.b, Math.min(1, p.t * 12) * (1 - k) * 0.7); continue; }
       tmp.makeScale(s, s, s).setPosition(p.x, p.y, p.z); this.mesh.setMatrixAt(n, tmp); this.c.set(p.col); if (!p.glow) this.c.multiplyScalar(0.25 + 0.75 * this.day); this.mesh.setColorAt(n++, this.c); }
+    this.puff.geometry.instanceCount = u; this.puff.visible = u > 0; this.pA.needsUpdate = this.pB.needsUpdate = true;
     this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true;
   }
 }

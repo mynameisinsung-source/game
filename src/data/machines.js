@@ -40,6 +40,16 @@ export const MACHINES = {
   brake: { name: '제동 바퀴', place: 'face', fixed: true, desc: '감개를 멈추는 손바퀴. 여러 번 돌려야 잠긴다.' },
   pin: { name: '시계 빗장', place: 'face', fixed: true, desc: '큰 시계의 톱니에 거는 빗장. 네 번 감으면 걸리고, 십 초 뒤면 도로 튕겨 나온다.' },
   chained: { name: '사슬에 묶인 헛돌이', place: 'face', fixed: true, desc: '나무 막대 소리에 맞춰 손잡이를 밀고 있다.' },
+  // 5막 볕받이
+  mirror: { name: '거울', place: 'face', desc: '볕을 받으면 화살표 쪽으로 빛을 보낸다. 다른 거울의 빛도 받아 꺾는다. 누르면 방향이 돈다.' },
+  sunpot: { name: '해솥', place: 'face', source: true, earned: true, rpm: 32, cap: 260, load: 0, desc: '거울이 모은 빛으로 물을 끓인다. 닿은 빛이 많을수록 힘이 세다. 여덟 줄기까지 받는다.' },
+  steam_pipe: { name: '증기관', place: 'face', load: 0, desc: '힘을 여섯 방향으로 보낸다. 굽은 길도 그냥 이어 놓으면 된다.' },
+  pump: { name: '우물 펌프', place: 'face', load: 200, fixed: true, desc: '깊은 물을 끌어 올린다.' },
+  skylens: { name: '빛샘', place: 'face', fixed: true, desc: '천장의 유리 기둥으로 들어온 볕을 한 줄기로 모은다.' },
+  lightlock: { name: '빛 자물쇠', place: 'face', fixed: true, desc: '빛이 닿으면 풀린다.' },
+  nameplate: { name: '이름을 새긴 벽감', place: 'face', fixed: true, desc: '이곳에서 일한 이들이 손가락으로 새긴 글씨.' },
+  ticker: { name: '시계 말뚝', place: 'face', fixed: true, desc: '정시국이 몰래 세운 말뚝. 쉬지 않고 째깍거린다.' },
+  brace: { name: '덮개 버팀대', place: 'face', fixed: true, desc: '밤덮개 조각을 떠받치는 기둥. 돌리면 솟는다.' },
   // 지역에 붙박인 것 (물건으로 얻을 수 없다)
   bigfan: { name: '옛 바람틀', place: 'face', load: 60, fixed: true, desc: '감개터의 바람길을 여는 큰 바람틀.' },
   signpost: { name: '길목 이정표', place: 'face', fixed: true, desc: '다른 지역으로 가는 길.' },

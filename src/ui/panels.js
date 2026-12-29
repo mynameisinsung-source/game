@@ -3,6 +3,7 @@ import { bellCount } from '../game/bells.js';
 import { ITEMS } from '../data/items.js';
 import { sfx, note } from './audio.js';
 import { wallNames } from '../data/noon-story.js';
+import { HOLD } from '../game/salt.js';
 import { pair } from '../game/hands.js';
 
 const $ = id => document.getElementById(id), STAGE = [0.86, 1.52, 1.17], TOL = 0.045;
@@ -39,6 +40,7 @@ export const namesHTML = () => `<div class="names" style="--s:${NAMES_SEC}s"><di
 export function duoBar(g, el, boss) {
   const set = (t, k, calm) => { el.hidden = false; const l = el.firstElementChild; if (l.textContent !== t) l.textContent = t; el.classList.toggle('calm', !!calm); el.querySelector('i').style.transform = `scaleX(${Math.max(0, Math.min(1, k))})`; return true; };
   if (g.heat !== undefined && g.region === 'noon') return set(`감개의 열 · 잠근 바퀴 ${g.prog[3] || 0}/3`, g.heat);
+  if (g.region === 'salt') { if (g.sag !== undefined) return set(`덮개가 기운다 · 버팀대 ${g.prog[2] || 0}/3`, g.sag); if (boss?.kind === 'nureum') { const s = Math.max(0, HOLD - (g.holdT || 0)); return set(`누름 · 버티기 ${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, s / HOLD, true); } if (g.scorch > 0.08 && !boss) return set(g.scorch >= 1 ? '볕에 데고 있다' : '볕', g.scorch); }
   if (!boss?.t.duo) return false; const L = pair(g.mobs.list), n = L.filter(m => !m.down); return set(`${n.length > 1 ? `근무 중: ${g.hands?.on === 'smallhand' ? '작은바늘' : '큰바늘'} · 교대까지 ${Math.ceil(g.hands?.t ?? 20)}` : n[0]?.t.name || ''}`, L.reduce((s, m) => s + m.hp, 0) / L.reduce((s, m) => s + m.max, 0));
 }
 export const depotHTML = e => `<h3>이 승강장이 하는 일</h3><div class="row"><button data-mode="in" data-key="mi" class="${e.mode === 'in' ? 'go' : ''}">싣기</button><button data-mode="out" data-key="mo" class="${e.mode === 'out' ? 'go' : ''}">내리기</button></div><p class="need">${e.mode === 'in' ? '등 뒤 상자의 물건을 수레에 싣는다.' : '수레의 짐을 등 뒤 상자에 내린다.'} ${e.rpm ? '떠날 때 수레의 태엽을 감아 준다.' : '회전이 들어오지 않아 수레의 태엽을 감지 못한다.'}</p>`;

@@ -83,5 +83,16 @@ add('name_wall', '이름이 새겨진 벽', { hard: Infinity, drop: null, tiles:
 add('iron_gate', '잠긴 철문', { hard: Infinity, drop: null });
 add('slogan', "표어 '오늘도 안전하게.'", { hard: Infinity, drop: null, tiles: { top: 'white_tile', side: 'slogan', bottom: 'white_tile' } });
 
+// 5막 볕받이
+add('salt_sand', '소금 모래', { hard: 0.6 });
+add('salt_crust', '소금 껍질', { hard: 0.7, drop: 'salt_sand' });
+add('salt_rock', '소금 바위', rock(2, 1));
+add('melted_sand', '녹아 굳은 모래', { hard: 0.7, drop: 'glass' });
+add('fulgurite', '유리 가지', { hard: 0.5, opaque: false, kind: 'glass', drop: 'glass' });
+add('salt_crystal', '소금 꽃', { ...cross, drop: 'salt_sand' });
+add('cover_plate', '밤덮개 조각', { ...rock(6, 2) });
+add('shade_cloth', '쪽빛 그늘천', { hard: 0.4 });
+add('carved_names', '손으로 새긴 이름', { hard: Infinity, drop: null, tiles: { top: 'chalk_brick', side: 'carved_names', bottom: 'chalk_brick' } });
+
 export const BLOCKS = list;
 export const B = Object.fromEntries(list.map(b => [b.key, b.id]));

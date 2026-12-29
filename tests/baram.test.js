@@ -17,7 +17,7 @@ for (const seed of [3, 4242, 987654]) test(`바람턱 지형 ${seed}: 안내한 
 test('퀘스트가 가리키는 대본, 물건, 기계가 모두 있다', () => {
   for (const q of QUESTS) {
     const ends = typeof q.end === 'function' ? [...q.end({ flags: { help: 1 } }), ...q.end({ flags: {} })] : [q.end].flat();
-    for (const s of [q.scene, ...ends, ...Object.values(q.talk || {})]) if (s) assert.ok(SCENES[s]?.steps.length, `${q.id} ${s}`);
+    for (const s of [q.scene, ...ends, ...Object.values(q.talk || {}).flat()]) if (s) assert.ok(SCENES[s]?.steps.length, `${q.id} ${s}`);
     for (const k of [...Object.keys(q.give || {}), ...Object.keys(q.item || {})]) assert.ok(ITEMS[k], `${q.id} ${k}`);
     for (const [t] of q.guide || []) assert.ok(MACHINES[t]); for (const g of q.goals) if (g.on) assert.ok(MACHINES[g.on]); if (q.region) assert.ok(HINTS[q.id], q.id);
   }

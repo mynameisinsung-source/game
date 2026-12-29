@@ -7,6 +7,7 @@ import { B, BLOCKS } from '../data/blocks.js';
 import { heap } from './heap.js';
 import { hands } from './hands.js';
 import { patrol } from './noon.js';
+import { nureum } from './nureum.js';
 import { REGIONS } from './region.js';
 import { sfx } from '../ui/audio.js';
 
@@ -23,6 +24,8 @@ export const MOBS = {
   guard: { name: '초침대원', hp: 90, speed: 3.6, r: 0.33, h: 1.8, dmg: 13, xp: 26, reach: 2.1, rate: 1.6, drops: [], yields: true },
   bighand: { name: '큰바늘', hp: 2100, speed: 2.9, r: 0.8, h: 3.6, dmg: 24, xp: 0, boss: true, duo: true },
   smallhand: { name: '작은바늘', hp: 1700, speed: 5, r: 0.5, h: 2.2, dmg: 19, xp: 0, boss: true, duo: true },
+  glassbug: { name: '유리벌레', hp: 48, speed: 3.9, r: 0.45, h: 0.75, dmg: 15, xp: 40, reach: 1.7, rate: 1.4, coin: [5, 12], drops: [['glass', 1, 3], ['zinc_ingot', 0, 2]], ghost: true },
+  nureum: { name: '누름', hp: 9999, speed: 2.6, r: 1.1, h: 4.4, dmg: 24, xp: 0, boss: true },
   sail: { name: '돛등', hp: 2200, speed: 6, r: 1.3, h: 3.6, scale: 1.55, dmg: 24, xp: 0, reach: 4, rate: 2, boss: true, fly: true, coin: [180, 180], drops: [['precision', 3, 3], ['sail_red', 12, 12]] },
   boss: { name: '물레치기', hp: 1900, speed: 2.7, r: 1.1, h: 4.6, dmg: 26, xp: 0, reach: 4.6, rate: 3, boss: true, coin: [150, 150], drops: [['great_spring', 1, 1], ['precision', 3, 3], ['brass_ingot', 12, 12]] },
 };
@@ -44,9 +47,9 @@ export class Mobs {
     this.list.push(m); return m;
   }
   spawn(dt) {
-    const g = this.game, p = g.player, w = g.world, P = g.places; if ((this.timer -= dt) > 0) return; this.timer = g.quest?.id === 'night' ? 2 : 3.5; if (this.list.some(m => m.t.boss && !m.dead)) return; const wind = g.region === 'baram', soe = g.region === 'soe', noon = g.region === 'noon';
+    const g = this.game, p = g.player, w = g.world, P = g.places; if ((this.timer -= dt) > 0) return; this.timer = g.quest?.id === 'night' ? 2 : 3.5; if (this.list.some(m => m.t.boss && !m.dead)) return; const wind = g.region === 'baram', soe = g.region === 'soe', noon = g.region === 'noon', salt = g.region === 'salt';
     const foes = this.list.filter(m => !m.t.passive).length, night = g.sky.night > 0.6; if (foes > (g.quest?.id === 'night' ? 9 : 7)) return;
-    if (!soe && !noon && this.list.filter(m => m.t.passive).length < 7) { const a = R(0, 6.28), x = p.x + Math.cos(a) * 34, z = p.z + Math.sin(a) * 34; if (w.get(x | 0, w.top(x | 0, z | 0), z | 0) === (wind ? B.heath : B.grass)) this.spawnAt('sheep', x, z); }
+    if (!soe && !noon && !salt && this.list.filter(m => m.t.passive).length < 7) { const a = R(0, 6.28), x = p.x + Math.cos(a) * 34, z = p.z + Math.sin(a) * 34; if (w.get(x | 0, w.top(x | 0, z | 0), z | 0) === (wind ? B.heath : B.grass)) this.spawnAt('sheep', x, z); }
     const calm = !g.done && QUESTS.findIndex(q => q.id === 'night') > g.qi; if (calm && foes >= 2) return; // 첫 방어전 전에는 헛돌이가 오지 않는다
     for (let i = 0; i < 8; i++) {
       const a = R(0, 6.28), d = R(16, 30), x = Math.floor(p.x + Math.cos(a) * d), z = Math.floor(p.z + Math.sin(a) * d); if (x < 4 || z < 4 || x > 187 || z > 187) continue;
@@ -59,6 +62,9 @@ export class Mobs {
       if (soe) { // 해 질 녘 벌판: 늘 조금씩 돌아다닌다. 손무덤과 종방 둘레에는 오지 않는다
         if (Math.hypot(x - P.grave.x, z - P.grave.z) < 20 || Math.hypot(x - 70, z - P.bells.z) < 22 || foes >= (y < 20 ? 3 : 5) || Math.random() < 0.35) continue;
         const q = Math.random(); this.spawnAt(y < 20 ? (q < 0.7 ? 'rustbug' : 'blob') : q < 0.34 ? 'nailer' : q < 0.55 ? 'hollow' : q < 0.72 ? 'blob' : 'rustbug', x, z, y); return;
+      }
+      if (salt) { // 유리벌레: 볕 아래에서는 그림자로만 보인다. 마을과 해솥, 감개터에는 오지 않는다
+        if (Math.hypot(x - P.village.x, z - P.village.z) < 38 || Math.hypot(x - P.pot.x, z - P.pot.z) < 20 || Math.hypot(x - P.gate.x, z - P.gate.z) < 16 || x > P.door.x - 6 && z < 62 || foes >= (g.inv.count('parasol') ? 5 : 2) || Math.random() < 0.4) continue; const q = Math.random(); this.spawnAt(y < 20 ? 'rustbug' : q < 0.75 ? 'glassbug' : q < 0.9 ? 'boiler' : 'hollow', x, z, y); return;
       }
       if (noon) { // 도시 안에는 나타나지 않는다. 바깥 들판의 밤은 끝나지 않는다
         if (Math.hypot(x - 114, z - 100) < 64 || Math.hypot(x - P.hill.x, z - P.hill.z) < 14 || Math.hypot(x - P.gate.x, z - P.gate.z) < 18 || foes >= 5 || Math.random() < 0.3) continue;
@@ -82,7 +88,7 @@ export class Mobs {
     if (speed && m.blocked && (m.ground || wet)) m.vy = m.kind === 'boss' ? 9 : 8; move(w, m, dt, m.t?.boss ? 1.1 : 0.55);
   }
   damage(m, dmg, dx = 0, dz = 0, crit = false) {
-    if (m.dead || m.calm) return; if (m.kind === 'heap') return heap.hit(this, m, dmg, crit); if (m.t.duo) return hands.hit(this, m, dmg, dx * Math.sin(m.yaw) + dz * Math.cos(m.yaw) > 0.2); if (m.kind === 'sail') { if (m.act !== 'mend' && !m.asked && !this.game.flags.hit && m.hp - dmg < m.max * 0.45) { m.turns = 3; dmg = Math.max(0, m.hp - m.max * 0.45); } if (m.act === 'mend') { dmg *= m.asked || this.game.flags.hit ? 2 : 0.2; crit = true; } else if (m.y > this.game.places.ruin.y + 3.5) dmg *= 0.6; } else if (m.t.boss) { const back = dx * Math.sin(m.yaw) + dz * Math.cos(m.yaw) > 0.2; if (back) { dmg *= 1.5; crit = true; } if (m.stun > 0) dmg *= 1.3; } m.hp -= dmg; m.flash = 0.6; if (m.kind === 'boss' && m.hp > 0) this.gearStop(m); const kb = m.t.boss ? 0.6 : 7; m.vx += dx * kb; m.vz += dz * kb; if (!m.t.boss) m.vy = Math.max(m.vy, 3.4); m.angry = true; const g = this.game;
+    if (m.dead || m.calm) return; if (m.kind === 'nureum') return nureum.hit(this, m); if (m.kind === 'heap') return heap.hit(this, m, dmg, crit); if (m.t.duo) return hands.hit(this, m, dmg, dx * Math.sin(m.yaw) + dz * Math.cos(m.yaw) > 0.2); if (m.kind === 'sail') { if (m.act !== 'mend' && !m.asked && !this.game.flags.hit && m.hp - dmg < m.max * 0.45) { m.turns = 3; dmg = Math.max(0, m.hp - m.max * 0.45); } if (m.act === 'mend') { dmg *= m.asked || this.game.flags.hit ? 2 : 0.2; crit = true; } else if (m.y > this.game.places.ruin.y + 3.5) dmg *= 0.6; } else if (m.t.boss) { const back = dx * Math.sin(m.yaw) + dz * Math.cos(m.yaw) > 0.2; if (back) { dmg *= 1.5; crit = true; } if (m.stun > 0) dmg *= 1.3; } m.hp -= dmg; m.flash = 0.6; if (m.kind === 'boss' && m.hp > 0) this.gearStop(m); const kb = m.t.boss ? 0.6 : 7; m.vx += dx * kb; m.vz += dz * kb; if (!m.t.boss) m.vy = Math.max(m.vy, 3.4); m.angry = true; const g = this.game;
     g.emit('damage', { x: m.x, y: m.y + m.h, z: m.z, n: Math.round(dmg), crit }); sfx('hit', g.dist(m)); g.particles.burst(m.x, m.y + m.h * 0.6, m.z, 6, m.t.passive ? ['#f3ecdf'] : ['#ffd35c', '#ff9a3c', '#8d4a2c'], 4, m.t.passive ? {} : { glow: 1 });
     if (m.hp <= 0) { m.dead = 0.01; if (m.t.yields && !g.flags.yieldTip) { g.flags.yieldTip = 1; g.toast('초침대원이 막대를 내려놓고 물러난다'); } sfx(m.t.yields ? 'hurt' : 'die', g.dist(m)); for (const [k, a, b] of m.t.drops) g.drop(k, Math.round(R(a, b)), m.x, m.y + 0.6, m.z); if (m.t.coin) g.addCoin(Math.round(R(...m.t.coin))); g.gainXp(Math.round(m.t.xp * m.k)); g.emit('kill', { k: m.kind }); if (m.t.split && !m.quiet) for (const o of [-0.7, 0.7]) this.spawnAt('rustbug', m.x + o, m.z, m.y); if (m.kind === 'sail') { g.flags.hit ??= 1; g.mend = 1; g.emit('sky', {}); } g.particles.burst(m.x, m.y + m.h / 2, m.z, m.t.boss ? 90 : 16, ['#c8713c', '#8e979d', '#ffd35c'], m.t.boss ? 9 : 4); }
   }
@@ -96,7 +102,7 @@ export class Mobs {
       m.flash = Math.max(0, m.flash - dt * 4); if (m.dead) { m.dead += dt; m.vx = m.vz = 0; m.vy -= 24 * dt; move(w, m, dt); m.p.pose(dt, w, { ...m, speed: 0 }); if (m.dead > 1.1) { m.p.remove(); m.gone = true; } continue; }
       const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz), dy = p.y - m.y; if (d > 70 && !m.t.boss) { m.p.remove(); m.gone = true; continue; }
       m.cool -= dt; m.kneel = m.kneel && m.stun > 0; if (m.stun > 0) { m.stun -= dt; this.walk(m, dt, m.x, m.z, 0); m.p.pose(dt, w, { ...m, speed: 0 }); if (Math.random() < dt * 6) g.particles.add(m.x, m.y + m.h + 0.2, m.z, { col: '#7fe3d2', glow: 1, g: -1, size: 0.08 }); continue; }
-      if (m.kind === 'heap') heap.step(this, m, dt, d, dx, dz); else if (m.t.duo) { hands.step(this, m, dt, d, dx, dz); if (m.gone) continue; } else if (m.kind === 'patrol') patrol(this, m, dt, d, dx, dz); else if (m.kind === 'sail') this.sail(m, dt, d, dx, dz); else if (m.t.boss) this.boss(m, dt, d, dx, dz);
+      if (m.kind === 'nureum') nureum.step(this, m, dt, d, dx, dz); else if (m.kind === 'heap') heap.step(this, m, dt, d, dx, dz); else if (m.t.duo) { hands.step(this, m, dt, d, dx, dz); if (m.gone) continue; } else if (m.kind === 'patrol') patrol(this, m, dt, d, dx, dz); else if (m.kind === 'sail') this.sail(m, dt, d, dx, dz); else if (m.t.boss) this.boss(m, dt, d, dx, dz);
       else if (m.t.passive) { if ((m.wander -= dt) <= 0) { m.wander = R(2, 6); m.go = Math.random() < 0.5 || m.angry; m.tx = m.x + R(-8, 8) - (m.angry ? dx : 0); m.tz = m.z + R(-8, 8) - (m.angry ? dz : 0); m.angry = false; } this.walk(m, dt, m.tx ?? m.x, m.tz ?? m.z, m.go ? m.t.speed : 0); }
       else {
         const sees = !p.dead && !(safe && !m.angry) && d < (m.angry ? 30 : 15) && Math.abs(dy) < 8, tgt = m.t.breaker && !(sees && (d < (m.t.fly ? 13 : 6) || m.angry)) ? m.lure : null;
@@ -195,6 +201,7 @@ export class Mobs {
       if (n.move) { const at = n.move(g); if (at && at.join() !== n.at) { n.at = at.join(); Object.assign(n, { x: at[0], z: at[1], y: at[2], hx: at[0], hz: at[1], vy: 0, tx: undefined, tz: undefined }); } }
       // 나래: 바람개비가 돌기 전에는 벼랑 위 하늘에 매달려 있고, 두 벼랑을 이은 뒤에는 따라다닌다
       if (n.id === 'narae' && QUESTS.findIndex(q => q.id === 'fall') >= g.qi) { n.air = true; const a = g.time * 0.9; n.x = 103 + Math.cos(a) * 3.5; n.z = 97 + Math.sin(a) * 3.5; n.y = 50 + Math.sin(g.time * 2.3) * 1.2; n.p.root.visible = Math.hypot(p.x - n.x, p.z - n.z) < 80; n.p.pose(dt, w, { ...n, yaw: -a, speed: 0, air: true }); continue; }
+      if (n.sit) { const d = Math.hypot(p.x - n.x, p.z - n.z); n.p.root.visible = d < 60; if (d < 60) { n.yaw = d < 3 ? turn(n.yaw, Math.atan2(p.x - n.x, p.z - n.z), dt * 2) : turn(n.yaw, n.face, dt * 2); this.walk(n, dt, n.x, n.z, 0); n.p.pose(dt, w, { ...n, speed: 0, act: 'sit' }); } continue; }
       if (n.air) { n.air = false; n.vy = 0; n.x = n.hx; n.z = n.hz; n.y += 0; }
       if (n.id === 'mudeon' && g.flags.truth && n.y > 20) { const at = n.home(g); if (at) Object.assign(n, { x: at[0], z: at[1], y: at[2], hx: at[0], hz: at[1], vy: 0 }); }
       if (n.id === 'narae' && g.flags.narae && !g.flags.baram || n.id === 'mudeon' && g.flags.mudeon && !g.flags.truth) { const l = Math.hypot(p.x - n.x, p.z - n.z); if (l > 22 || Math.abs(p.y - n.y) > 9) { const x = p.x - Math.sin(p.yaw) * 2.2 + 0.8, z = p.z - Math.cos(p.yaw) * 2.2; if (!hits(w, x, p.y + 0.1, z, 0.3, 1.7)) Object.assign(n, { x, z, y: p.y + 0.1, vy: 0 }); } n.hx = n.x; n.hz = n.z; if (l > 4.5) { n.p.root.visible = true; n.speed = Math.min(6.4, 2 + l * 0.7); this.walk(n, dt, p.x, p.z, n.speed); n.p.pose(dt, w, { ...n, speed: Math.hypot(n.vx, n.vz), air: !n.ground }); continue; } }

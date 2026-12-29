@@ -42,7 +42,7 @@ for (const mode of ['hi', 'lite']) {
       for (const t of R.listTextures()) t.setImage(new Uint8Array(await sharp(t.getImage()).resize(192, 192, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer())).setMimeType('image/jpeg');
     }
     await d.transform(dedup(), resample(), weld());
-    const goal = GOAL[mode][/^(boss|sail|heap|bighand|smallhand)$/.test(key) ? 'boss' : skin ? 'char' : 'machine'], ratio = Math.min(1, goal / tris(d));
+    const goal = GOAL[mode][/^(boss|sail|heap|bighand|smallhand|nureum)$/.test(key) ? 'boss' : skin ? 'char' : 'machine'], ratio = Math.min(1, goal / tris(d));
     if (ratio < 1) for (const mesh of R.listMeshes()) for (const p of mesh.listPrimitives()) simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio, error: skin ? ERR.char : ERR[mode] });
     await d.transform(quantize({ pattern: /^(NORMAL|COLOR|JOINTS|WEIGHTS)/, quantizeNormal: 8, quantizeColor: 8, quantizeWeight: 8 }), prune({ keepLeaves: true, keepExtras: true }));
     await io.write(path.join(out, f), d); const kb = fs.statSync(path.join(out, f)).size / 1024; sum += kb; console.log(mode, key.padEnd(13), before, '→', Math.round(tris(d)), `${kb | 0}KB`);

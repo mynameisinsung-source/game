@@ -11,7 +11,8 @@ export const isKinetic = type => MACHINES[type]?.load !== undefined;
 export function connects(e, d) {
   switch (e.type) {
     case 'shaft': case 'cog': case 'big_cog': case 'crank': case 'waterwheel': case 'windmill': case 'flywheel': return (d >> 1) === e.axis;
-    case 'gearbox': return true;
+    case 'gearbox': case 'steam_pipe': return true;
+    case 'sunpot': return d !== 2;
     case 'belt': return d !== 2 && d !== 3 && (d >> 1) !== (e.d >> 1);
     case 'drill': case 'fan': return d !== e.d;
     case 'mast': return d !== 2;
@@ -33,6 +34,7 @@ export function sourceRpm(world, e) {
   if (e.type === 'crank') return e.wind > 0 ? m.rpm : 0;
   if (e.type === 'waterwheel') return waterNear(world, e) ? m.rpm : 0;
   if (e.type === 'windmill') return world.wind === 0 ? 0 : e.y < 24 ? 8 : e.y < 34 ? 16 : 32;
+  if (e.type === 'sunpot') return e.heat > 0 ? m.rpm : 0;
   if (e.type === 'steam_engine' || e.type === 'sunfire') return e.burn > 0 ? m.rpm : 0;
   return 0;
 }
@@ -70,7 +72,7 @@ export function solve(world) {
       ratio.set(n, want); seen.add(n); members.push(n);
     });
     let base = 0, cap = 0, borrow = false;
-    for (const e of members) if (MACHINES[e.type].source) { const s = sourceRpm(world, e); if (s) { cap += MACHINES[e.type].cap; if (!MACHINES[e.type].earned) borrow = true; const v = s / Math.abs(ratio.get(e)); if (v > base) base = v; } }
+    for (const e of members) if (MACHINES[e.type].source) { const s = sourceRpm(world, e); if (s) { cap += MACHINES[e.type].cap * (e.type === 'sunpot' ? e.heat : 1); if (!MACHINES[e.type].earned) borrow = true; const v = s / Math.abs(ratio.get(e)); if (v > base) base = v; } }
     // 바람이 멎으면 고름바퀴에 모아 둔 힘으로 돈다
     let coast = false; if (!cap) for (const e of members) if (e.type === 'flywheel' && e.charge > 0 && e.keep) { coast = true; borrow = e.borrow !== false; cap += FLY_CAP; base = Math.max(base, e.keep / Math.abs(ratio.get(e))); }
     let load = 0;

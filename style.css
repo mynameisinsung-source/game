@@ -78,3 +78,7 @@ body.busy #touch,body.busy #cross,body.busy #look{display:none}
 .names span{color:#e8e4d8}.names span:nth-child(5){grid-column:span 2}
 @keyframes names{from{transform:translateY(min(40vh,260px))}to{transform:translateY(calc(-100% + min(30vh,200px)))}}
 .next.wait{animation:nextin .5s var(--s) both}@keyframes nextin{from{opacity:0}to{opacity:1}}
+
+.hushed #quest,.hushed #way,.hushed #mapbox,.hushed #hotbar,.hushed #vitals,.hushed #wound,.hushed #coin,.hushed #look,.hushed #toasts,.hushed #boss,.hushed #held{opacity:0!important}
+#quest,#hotbar,#vitals,#mapbox{transition:opacity 1.6s}
+@media(max-height:540px){#boss{top:60px;left:53%;width:30vw;font-size:18px}#boss div{height:9px}}

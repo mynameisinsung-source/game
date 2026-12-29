@@ -26,10 +26,10 @@ export function sfx(name, dist = 0) { if (!ac || !S[name] || dist > 24) return; 
 // 오르골 같은 배경음악: 다섯 음으로 천천히 이어진다
 // 종틀의 두 소리: 0은 기준음, 1은 어긋난 음
 export function note(kind, g) { if (ac) tone(kind ? 494 : 523, 0.5, g, 'sine', kind ? 490 : 522); }
-export const mood = { night: 0, boss: false };
+export const mood = { quiet: false, night: 0, boss: false };
 function music() {
   const day = [262, 294, 330, 392, 440, 523, 587, 659], dark = [220, 262, 294, 330, 392, 440, 523]; let bar = 0;
-  const play = () => { if (document.hidden) { setTimeout(play, 1500); return; }
+  const play = () => { if (document.hidden || mood.quiet && !mood.boss) { setTimeout(play, 1500); return; }
     const sc = mood.night > 0.5 || mood.boss ? dark : day, root = sc[[0, 3, 4, 2][bar % 4] % sc.length] / 2, gap = mood.boss ? 0.24 : 0.62;
     tone(root, gap * 7, 0.12, 'sine', root, 0, musicGain); tone(root * 1.5, gap * 7, 0.05, 'triangle', root * 1.5, 0, musicGain); let i = (Math.random() * sc.length) | 0;
     for (let k = 0; k < 8; k++) { if (mood.boss) tone(root / 2, 0.2, 0.2, 'sawtooth', root / 2, k * gap, musicGain); if (Math.random() < 0.62) { i = Math.max(0, Math.min(sc.length - 1, i + ((Math.random() * 5) | 0) - 2)); tone(sc[i] * 2, 1.6, 0.1, 'sine', sc[i] * 2, k * gap, musicGain); tone(sc[i] * 6, 0.3, 0.012, 'sine', sc[i] * 6, k * gap, musicGain); } }

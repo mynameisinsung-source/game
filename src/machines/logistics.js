@@ -1,4 +1,5 @@
 // 물건의 흐름: 벨트, 가공 기계, 상자. 화면에 의존하지 않는 순수 시뮬레이션.
+import { traceLight } from './light.js';
 import { MACHINES, DIR } from '../data/machines.js';
 import { MILL, SMELT, PRESS, CRUSH, FUEL, ASSEMBLE, ITEMS } from '../data/items.js';
 import { BLOCKS, B } from '../data/blocks.js';
@@ -24,6 +25,7 @@ export function newMachine(type, x, y, z, d, axis) {
   if (type === 'trade_box') e.sold = 0;
   if (type === 'flywheel') Object.assign(e, { charge: 0, keep: 0 });
   if (type === 'winch') e.wind = 0;
+  if (type === 'sunpot') e.heat = 0;
   if (type === 'depot') e.mode = 'in';
   if (type === 'sunlamp') { e.burn = 900; e.on = true; e.fuel = {}; }
   return e;
@@ -83,12 +85,13 @@ export class Factory {
   constructor(ctx) { this.ctx = ctx; this.version = -1; this.nets = []; this.bonus = 1; this.key = ''; this.t = 0; }
   update(dt) {
     const { world } = this.ctx; this.t += dt;
+    if ((this.lt = (this.lt || 0) - dt) <= 0 || world.version !== this.version) { this.lt = 0.4; if (traceLight(world)) for (const e of world.entities.values()) if (e.type === 'lightlock' && e.on && !e.told) { e.told = true; this.ctx.emit('lit', { k: 'lightlock', e }); } }
     let key = '';
     for (const e of world.entities.values()) if (MACHINES[e.type].source) {
       if (e.wind > 0) e.wind = Math.max(0, e.wind - dt);
       if (e.type === 'steam_engine') { if (e.burn > 0) e.burn -= dt; if (e.burn <= 0 && e.fuel.sunstone) { add(e.fuel, 'sunstone', -1); e.burn = 24; } }
       if (e.type === 'sunfire') { if (e.burn > 0) e.burn -= dt; if (e.burn <= 0 && e.fuel.sunstone) { add(e.fuel, 'sunstone', -1); e.burn = 45; } }
-      key += sourceRpm(world, e) + ',';
+      key += sourceRpm(world, e) + (e.heat || '') + ',';
     } else if (e.type === 'flywheel') key += e.charge > 0 ? 'f' : '-'; else if (e.type === 'winch') { if (e.wind > 0) e.wind = Math.max(0, e.wind - dt); e.rpm = e.wind > 0 ? 12 : 0; }
     this.lamp = false;
     if (world.version !== this.version || key !== this.key) { this.version = world.version; this.key = key; this.nets = solve(world); this.rails = shapeRails(world); this.ctx.emit('power', {}); }
@@ -204,7 +207,7 @@ export class Factory {
   }
 }
 // 저장용으로 계산값을 뺀 사본
-export const packMachine = ({ net, busy, rpm, light, prey, look, chew, up, red, cart, show, ...e }) => (cart ? { ...e, cart: (({ mat, light, rider, load, ...c }) => c)(cart) } : e);
+export const packMachine = ({ own, got, beam, len, lit, cast, net, busy, rpm, light, prey, look, chew, up, red, cart, show, ...e }) => (cart ? { ...e, cart: (({ mat, light, rider, load, ...c }) => c)(cart) } : e);
 // 기계를 떼어 낼 때 나오는 물건들
 export function contents(e) {
   const r = {};

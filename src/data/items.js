@@ -5,7 +5,7 @@ import { MACHINES } from './machines.js';
 export const ITEMS = {};
 const add = (key, name, o = {}) => { ITEMS[key] = { key, name, max: 99, price: 1, ...o }; };
 
-const PLACEABLE = ['dirt', 'cobble', 'sand', 'log', 'planks', 'brick', 'glass', 'snow', 'lamp', 'flower_red', 'flower_blue', 'ruin_brick', 'casing', 'torch', 'roof', 'stone', 'chalk', 'chalk_brick', 'sail_red', 'sail_yellow', 'sail_white', 'rust_soil', 'rust_rock', 'nail_iron', 'patina', 'slate', 'navy_brick', 'navy_tile', 'amber_window', 'dark_window', 'white_tile', 'mush_cap', 'mush_stem', 'curtain'];
+const PLACEABLE = ['dirt', 'cobble', 'sand', 'log', 'planks', 'brick', 'glass', 'snow', 'lamp', 'flower_red', 'flower_blue', 'ruin_brick', 'casing', 'torch', 'roof', 'stone', 'chalk', 'chalk_brick', 'sail_red', 'sail_yellow', 'sail_white', 'rust_soil', 'rust_rock', 'nail_iron', 'patina', 'slate', 'navy_brick', 'navy_tile', 'amber_window', 'dark_window', 'white_tile', 'mush_cap', 'mush_stem', 'curtain', 'salt_sand', 'salt_crust', 'salt_rock', 'cover_plate', 'shade_cloth', 'fulgurite'];
 for (const k of PLACEABLE) { const b = BLOCKS.find(b => b.key === k); add(k, b.name, { block: b.id }); }
 for (const [k, m] of Object.entries(MACHINES)) if (!m.fixed) add(k, m.name, { machine: k, desc: m.desc, price: 10 });
 
@@ -71,6 +71,10 @@ add('cart', '수레', { art: ['cart', '#b9824e'], max: 8, price: 30, desc: '레�
 add('mushroom', '빛버섯', { art: ['berry', '#7fd0e8'], food: { hp: 8, st: 14 }, price: 2, desc: '한낮에서 나는 유일한 먹거리. 조금 밍밍하고 조금 환하다.' });
 add('work_pass', '작업 허가증', { art: ['plate', '#8fb0d8'], price: 0, max: 1, desc: "한낮 정시국 발행. 직업 칸에 '수선공(진짜)'라고 적혀 있다." });
 add('sun_drawing', '해온의 그림', { art: ['board', '#ffd84a'], price: 0, max: 1, desc: '노란 동그라미 하나. 뒷면에 "다음에는 보고 그릴게요."라고 적혀 있다.' });
+add('white_cloth', '흰 천', { art: ['board', '#f6f3ea'], price: 0, max: 1, desc: '울림이들이 관절에 감는 천. 도는 소리가 작아진다.' });
+add('parasol', '흰 우산', { art: ['needle', '#fbf8ee'], price: 0, max: 1, desc: '미리내의 커다란 우산. 지니고 있으면 볕받이의 볕에 데지 않는다.' });
+add('pot_plan', '해솥 설계도', { art: ['board', '#f6d98a'], price: 0, max: 1, desc: '첫장이의 그림을 옮겨 그린 것. 구석에 "듣는 이는 번갈아"라고 적혀 있다.' });
+add('lullaby_roll', '자장가 기록통', { art: ['ingot', '#cbb58a'], price: 0, max: 1, desc: '네 음짜리 짧은 곡. 울림을 쓰면 헛돌이가 더 오래 멈춘다.' });
 add('small_hammer', '정비 담당의 망치', { art: ['axe', '#9fc7bd'], price: 0, max: 1, desc: '아주 작고 아주 오래 쓴 망치. 열두 번 고치고 열두 번 못 고쳤다.' });
 
 // --- 손 제작법: [결과, 개수, 재료, 분류]
@@ -96,6 +100,7 @@ export const RECIPES = [
   ['sunfire', 1, { iron_plate: 2, copper_plate: 2, cobble: 6 }, '동력'], ['crusher', 1, { iron_plate: 6, big_cog: 2, copper_plate: 2 }, '기계'], ['gripper', 1, { iron_plate: 2, cog: 2, copper_plate: 1 }, '물류'], ['patina', 4, { copper_plate: 1, cobble: 4 }, '기본'],
   ['rail', 8, { iron_ingot: 2, planks: 1 }, '물류'], ['cart', 1, { iron_plate: 2, planks: 6, cog: 2 }, '물류'], ['depot', 1, { iron_plate: 2, cog: 2, planks: 4 }, '물류'], ['signal', 1, { copper_plate: 1, glass: 1, sunstone: 1 }, '물류'],
   ['sunlamp', 1, { glass: 3, copper_plate: 1, sunstone: 4 }, '기계'], ['slate', 4, { stone: 4 }, '기본'], ['navy_brick', 4, { brick: 4, flower_blue: 1 }, '기본'], ['navy_tile', 4, { roof: 4, flower_blue: 1 }, '기본'], ['white_tile', 4, { chalk_brick: 4 }, '기본'], ['curtain', 2, { sail_white: 2, flower_blue: 1 }, '기본'],
+  ['mirror', 1, { glass: 2, zinc_ingot: 1 }, '기계'], ['sunpot', 1, { copper_plate: 8, iron_plate: 6, precision: 2 }, '동력'], ['steam_pipe', 4, { copper_plate: 1, iron_plate: 1 }, '동력'], ['shade_cloth', 2, { sail_white: 2, flower_blue: 1 }, '기본'], ['salt_crust', 4, { salt_sand: 4 }, '기본'],
   ['furnace', 1, { cobble: 8 }, '기계'], ['millstone', 1, { cobble: 6, cog: 1 }, '기계'], ['press', 1, { cobble: 4, cog: 2, copper_ingot: 3 }, '기계'],
   ['drill', 1, { copper_plate: 3, cog: 2, planks: 2 }, '기계'], ['assembler', 1, { iron_plate: 4, cog: 4, copper_plate: 2 }, '기계'], ['turret', 1, { iron_plate: 3, cog: 2, copper_plate: 2 }, '기계'],
 ].map(([out, n, need, cat]) => ({ out, n, need, cat }));
@@ -107,12 +112,12 @@ export const MILL = {
 };
 export const CRUSH = {
   scrap: ['raw_iron', 2], raw_copper: ['crushed_copper', 3], raw_iron: ['crushed_iron', 3], raw_zinc: ['crushed_zinc', 3],
-  cobble: ['sand', 2], rust_rock: ['scrap', 1], chalk: ['sand', 2], casing: ['brass_ingot', 1], brick: ['sand', 1],
+  salt_rock: ['salt_sand', 2], cobble: ['sand', 2], rust_rock: ['scrap', 1], chalk: ['sand', 2], casing: ['brass_ingot', 1], brick: ['sand', 1],
 };
 export const SMELT = {
   raw_copper: ['copper_ingot', 1], raw_iron: ['iron_ingot', 1], raw_zinc: ['zinc_ingot', 1],
   crushed_copper: ['copper_ingot', 1], crushed_iron: ['iron_ingot', 1], crushed_zinc: ['zinc_ingot', 1],
-  sand: ['glass', 1], raw_meat: ['cooked_meat', 1], cobble: ['stone', 1],
+  sand: ['glass', 1], salt_sand: ['glass', 1], raw_meat: ['cooked_meat', 1], cobble: ['stone', 1],
 };
 export const PRESS = { copper_ingot: ['copper_plate', 1], iron_ingot: ['iron_plate', 1], brass_ingot: ['brass_plate', 1] };
 export const FUEL = { sunstone: 8, log: 2, planks: 1, stick: 0.5 };

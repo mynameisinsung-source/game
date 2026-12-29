@@ -4,7 +4,7 @@ import { generate, PLACES } from '../world/worldgen.js';
 import { BLOCKS, B } from '../data/blocks.js';
 import { ITEMS } from '../data/items.js';
 import { MACHINES, DIR } from '../data/machines.js';
-import { QUESTS, SCENES, NPCS, HINTS, UPGRADE } from '../data/story.js';
+import { QUESTS, GOALS, SCENES, NPCS, HINTS, UPGRADE } from '../data/story.js';
 import { BARKS } from '../data/act1.js';
 import { Factory, newMachine, contents, accept, packMachine } from '../machines/logistics.js';
 import { isKinetic } from '../machines/kinetics.js';
@@ -21,7 +21,7 @@ export const clearSave = () => { try { localStorage.removeItem(KEY); } catch { /
 export const placePos = at => at === 'field' ? { x: 89, z: 110, name: '밀밭' } : NPCS[at] || PLACES[at] || PLACES.veins.find(v => v.b === at);
 
 export class Game {
-  constructor({ scene, sky, particles }) { Object.assign(this, { scene, sky, particles, listeners: {}, drops: [], dropId: 0, time: 0, clock: 0.36, shake: 0, stop: 0, slow: 0, combo: 0, comboT: 0, flags: {}, qi: 0, prog: [], growing: [], rot: 0, mining: null, cool: 0, swing: 0, barkT: {}, done: false, stats: { made: 0, sold: 0 }, order: null }); }
+  constructor({ scene, sky, particles }) { Object.assign(this, { scene, sky, particles, listeners: {}, drops: [], dropId: 0, time: 0, clock: 0.36, shake: 0, stop: 0, slow: 0, combo: 0, comboT: 0, flags: {}, qi: 0, prog: [], growing: [], rot: 0, mining: null, cool: 0, swing: 0, barkT: {}, done: false, stats: { made: 0, sold: 0 }, order: null, tally: {} }); }
   on(e, f) { (this.listeners[e] ||= []).push(f); }
   emit(e, d) { this.track(e, d); for (const f of this.listeners[e] || []) f(d); }
   toast(t, c) { this.emit('toast', { t, c }); }
@@ -35,7 +35,7 @@ export class Game {
     if (save) {
       for (const [i, id] of save.edits) { w.blocks[i] = id; w.edits.set(i, id); }
       for (const e of save.machines) { w.entities.set(idx(e.x, e.y, e.z), e); w.blocks[idx(e.x, e.y, e.z)] = B.entity; } w.version++; w.lightAll();
-      Object.assign(p, save.player); this.inv.slots = save.slots; this.inv.equip = save.equip; this.inv.sel = save.sel; Object.assign(this, { clock: save.clock, qi: save.qi, prog: save.prog, flags: save.flags, growing: save.growing, done: save.done, stats: save.stats, order: save.order });
+      Object.assign(p, save.player); this.inv.slots = save.slots; this.inv.equip = save.equip; this.inv.sel = save.sel; Object.assign(this, { clock: save.clock, qi: save.qi, prog: save.prog, flags: save.flags, growing: save.growing, done: save.done, stats: save.stats, order: save.order, tally: save.tally || {}, time: save.time || 0 });
       this.growing.forEach(g => { if (typeof g.t !== 'number') g.t = 5; });
     } else {
       const s = PLACES.spawn; Object.assign(p, { x: s.x + 0.5, z: s.z + 0.2, y: w.top(s.x, s.z) + 1.01, yaw: Math.PI / 2 }); this.inv.add('wrench'); this.inv.add('bread', 2);
@@ -45,7 +45,7 @@ export class Game {
   }
   save() {
     const p = this.player, w = this.world; if (!w || p.dead) return false;
-    const data = { v: 1, gen: w.gen, seed: w.seed, edits: [...w.edits], machines: [...w.entities.values()].map(({ mat, light, ...e }) => packMachine(e)), slots: this.inv.slots, equip: this.inv.equip, sel: this.inv.sel, clock: this.clock, qi: this.qi, prog: this.prog, flags: this.flags, growing: this.growing, done: this.done, stats: this.stats, order: this.order,
+    const data = { v: 1, gen: w.gen, seed: w.seed, edits: [...w.edits], machines: [...w.entities.values()].map(({ mat, light, ...e }) => packMachine(e)), slots: this.inv.slots, equip: this.inv.equip, sel: this.inv.sel, clock: this.clock, qi: this.qi, prog: this.prog, flags: this.flags, growing: this.growing, done: this.done, stats: this.stats, order: this.order, tally: this.tally, time: Math.round(this.time),
       player: { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, level: p.level, xp: p.xp, points: p.points, stats: p.stats, hp: p.hp, st: p.st, coin: p.coin, ammo: p.ammo } };
     try { localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch { if (!this.warned) { this.warned = 1; this.toast('이 화면에서는 진행이 저장되지 않습니다', 'bad'); } return false; }
   }
@@ -186,19 +186,26 @@ export class Game {
   }
   // 콩이가 전해 주는 마을 부탁: 물건을 모아 주면 동전과 경험치
   newOrder() { const lv = this.player.level, pool = [['flour', 24, 6], ['bread', 6, 12], ['copper_ingot', 14, 7], ['copper_plate', 12, 10], ['planks', 40, 1.5], ['cooked_meat', 6, 9], ['sunstone', 16, 4], ...(lv > 4 ? [['iron_plate', 12, 13], ['brass_ingot', 10, 16], ['glass', 12, 5]] : []), ...(lv > 6 ? [['brass_plate', 10, 22], ['precision', 2, 85]] : [])], who = ['배막동 할아버지가', '구월 할머니가', '강 건너 아주머니가', '빵집에서', '버들둑 사람들이'], [k, n, c] = pool[(Math.random() * pool.length) | 0]; this.order = { k, n, coin: Math.round(n * c * 1.3), xp: Math.round(30 + n * c * 0.5), who: who[(Math.random() * who.length) | 0] }; }
-  turnIn() { const o = this.order; if (!o || !this.inv.remove(o.k, o.n)) return false; this.addCoin(o.coin); this.gainXp(o.xp); sfx('quest'); this.newOrder(); this.emit('inv', {}); return true; }
+  turnIn() { const o = this.order; if (!o || !this.inv.remove(o.k, o.n)) return false; this.addCoin(o.coin); this.gainXp(o.xp); sfx('quest'); this.emit('order', {}); this.newOrder(); this.emit('inv', {}); return true; }
   upgrade() { const s = this.inv.held; if (!s || !(ITEMS[s.k].sword || ITEMS[s.k].gun || ITEMS[s.k].key === 'wrench')) return '강화할 무기를 손에 들어 주세요'; const lv = s.lv || 0; if (lv >= 5) return '더는 강화할 수 없습니다'; if (!this.inv.remove('cracked_bell', UPGRADE[lv])) return `금 간 종 ${UPGRADE[lv]}개가 필요합니다`; s.lv = lv + 1; sfx('craft'); this.emit('inv', {}); return ''; }
   craft(r, n = 1) { let c = 0; while (c < n && this.inv.craft(r)) c++; if (!c) { sfx('bad'); return; } sfx('craft'); this.emit('craft', { k: r.out, n: c * r.n }); this.emit('inv', {}); }
 
   // ---- 퀘스트
+  // 수리 수첩
+  goal(g, v) {
+    const was = this.tally[g.id] || 0; if (was >= g.n || v <= was) return; this.tally[g.id] = Math.min(g.n, v); this.tallied = true; if (v < g.n) return;
+    if (g.coin) this.player.coin += g.coin; if (g.pt) this.player.points += g.pt; sfx('quest'); this.toast(`수리 수첩: ${g.title}. ${g.pt ? `성장 점수 ${g.pt}` : `동전 ${g.coin}`}`, 'done'); this.emit('goal', {}); this.emit('coin', {});
+  }
   track(e, d) {
+    for (const g of GOALS) if (g.ev === e && (!g.k || g.k === d.k)) this.goal(g, (this.tally[g.id] || 0) + (d.n || 1));
     if (e === 'made') { this.stats.made += d.n; if (this.stats.made >= 1000 && !this.flags.thousand) { this.flags.thousand = 1; this.bark('대량생산', 0); } }
     if (e === 'sold') { this.stats.sold++; const c = ITEMS[d.k].price; this.soldSum = (this.soldSum || 0) + c; this.gainXp(Math.ceil(c / 6)); this.player.coin += c; }
     const q = this.quest; if (!q || this.done) return; let hit = false;
     q.goals.forEach((g, i) => { if (g.ev === e && (!g.k || g.k === d.k) && this.prog[i] < g.n) { this.prog[i] = Math.min(g.n, this.prog[i] + (d.n || 1)); hit = true; } }); if (hit) this.emit('quest', {});
   }
   poll() {
-    for (const t of this.world.towers) if (!this.flags['t' + t.x] && Math.hypot(t.x - this.player.x, t.z - this.player.z) < 9) { this.flags['t' + t.x] = 1; this.toast('낡은 탑을 찾았다', 'done'); this.gainXp(40); this.mobs.spawnAt('rustbug', t.x, t.z, t.y); this.mobs.spawnAt('rustbug', t.x, t.z + 1, t.y); }
+    let on = 0, tu = 0; for (const e of this.world.entities.values()) if (e.rpm && e.type === 'turret') { on++; tu++; } else if (e.rpm && e.type !== 'shaft' && e.type !== 'cog' && e.type !== 'big_cog' && e.type !== 'gearbox') on++; for (const g of GOALS) if (g.count) this.goal(g, g.count === 'turret' ? tu : on); if (this.done && this.tallied) { this.tallied = false; this.emit('goal', {}); }
+    for (const t of this.world.towers) if (!this.flags['t' + t.x] && Math.hypot(t.x - this.player.x, t.z - this.player.z) < 9) { this.flags['t' + t.x] = 1; this.toast('낡은 탑을 찾았다', 'done'); this.emit('tower', {}); this.gainXp(40); this.mobs.spawnAt('rustbug', t.x, t.z, t.y); this.mobs.spawnAt('rustbug', t.x, t.z + 1, t.y); }
     const q = this.quest; if (!q || this.done) return; let ch = false; const set = (i, v) => { if (v !== this.prog[i]) { this.prog[i] = v; ch = true; } };
     q.goals.forEach((g, i) => { if (g.have && this.prog[i] < g.n) set(i, Math.min(g.n, this.inv.count(g.have))); else if ((g.ev === 'powered' || g.ev === 'running') && this.prog[i] < 1) { for (const e of this.world.entities.values()) if (e.type === g.k && e.rpm) set(i, 1); } else if (g.ev === 'reach' && this.prog[i] < 1) { const a = placePos(g.k); if (Math.hypot(a.x - this.player.x, a.z - this.player.z) < 13) set(i, 1); } });
     if (ch) this.emit('quest', {}); if (!this.busyTalk && q.goals.every((g, i) => this.prog[i] >= g.n)) this.finish(q);

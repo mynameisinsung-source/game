@@ -39,7 +39,7 @@ export class Player {
     this.regen += dt; if (this.regen > 6) this.hp = Math.min(this.maxHp, this.hp + dt * 2.2);
   }
   hurt(n, dx, dz, kb = 7, raw = false) {
-    if (this.dead) return; if (this.dash > 0 && !raw) { if (!this.near) { this.near = true; this.edge = 3; this.st = Math.min(this.maxSt, this.st + 22); this.game.slow = 0.4; sfx('beep'); this.game.toast('간발의 차! 다음 공격이 강해진다', 'done'); } return; } if (this.inv > 0) return; if (!raw) n *= 1 - this.def; this.hp -= n; this.flash = 1; this.inv = 0.45; this.regen = 0; this.vx += dx * kb; this.vz += dz * kb; if (kb) this.vy = Math.max(this.vy, 3.5); sfx('hurt'); this.game.shake = Math.max(this.game.shake, 0.25); if (this.hp < this.maxHp * 0.3) this.game.bark('체력낮음', 40);
+    if (this.dead) return; if (this.dash > 0 && !raw) { if (!this.near) { this.near = true; this.game.emit('near', {}); this.edge = 3; this.st = Math.min(this.maxSt, this.st + 22); this.game.slow = 0.4; sfx('beep'); this.game.toast('간발의 차! 다음 공격이 강해진다', 'done'); } return; } if (this.inv > 0) return; if (!raw) n *= 1 - this.def; this.hp -= n; this.flash = 1; this.inv = 0.45; this.regen = 0; this.vx += dx * kb; this.vz += dz * kb; if (kb) this.vy = Math.max(this.vy, 3.5); sfx('hurt'); this.game.shake = Math.max(this.game.shake, 0.25); if (this.hp < this.maxHp * 0.3) this.game.bark('체력낮음', 40);
     if (this.hp <= 0) { this.hp = 0; this.dead = 0.01; this.game.emit('death', {}); }
   }
 }

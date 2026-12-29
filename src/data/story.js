@@ -45,3 +45,21 @@ export const HINTS = {
   belt: '맷돌 앞은 화살표 쪽입니다. 벨트 끝에 상자를 두면 알아서 들어갑니다.', copper: '볕돌 광맥은 마을 남서쪽, 구리 광맥은 남쪽입니다. 지도에 표시해 두었습니다.', night: '해가 지면 옵니다. 도는 기계 쪽으로만 걷습니다. 왜 그런지는 모릅니다.', press: '힘이 모자라면 붉은 글씨가 뜹니다. 물레를 하나 더 이으면 됩니다.',
   drill: '굴착기를 놓을 때 광맥을 바라보고 놓으면 됩니다.', brass: '조립기를 누르면 만들 물건을 고를 수 있습니다. 쇠와 아연은 구리 곡괭이가 필요합니다.', bugs: '녹벌레는 구리 광맥과 쇠 광맥 둘레에 있습니다. 낮에도 있습니다.', key: '태엽 심장은 놋쇠판, 쇠판, 톱니 둘입니다.', boss: '돌진한 뒤 벽에 부딪히면 비틀거립니다. 등 쪽이 약합니다. 말하고 나니 조금 미안합니다.',
 };
+// 수리 수첩: 언제나 쌓이는 장기 목표. k가 없으면 종류를 가리지 않는다. pt는 성장 점수
+export const GOALS = [
+  { id: 'sell1', title: '첫 장사', text: '교역 상자로 물건 50개 팔기', ev: 'sold', n: 50, coin: 80 },
+  { id: 'flour', title: '빵집 사장', text: '밀가루 200개 빻기', ev: 'made', k: 'flour', n: 200, coin: 120 },
+  { id: 'dig', title: '마르지 않는 산', text: '굴착기로 300번 캐기', ev: 'drilled', n: 300, coin: 150 },
+  { id: 'plant', title: '공장장', text: '도는 기계 25대를 한꺼번에 굴리기', count: 'running', n: 25, pt: 1 },
+  { id: 'near', title: '간발의 차', text: '공격을 아슬아슬하게 10번 피하기', ev: 'near', n: 10, coin: 100 },
+  { id: 'order', title: '물레골의 해결사', text: '마을 부탁 10번 들어주기', ev: 'order', n: 10, pt: 1 },
+  { id: 'tower', title: '탑을 찾는 사람', text: '낡은 탑 8곳 찾기', ev: 'tower', n: 8, coin: 250 },
+  { id: 'hollow', title: '종지기', text: '헛돌이 40명 멈추기', ev: 'kill', k: 'hollow', n: 40, pt: 1 },
+  { id: 'bug', title: '녹 청소', text: '녹벌레 40마리 쫓아내기', ev: 'kill', k: 'rustbug', n: 40, coin: 150 },
+  { id: 'turret', title: '밤을 맡기다', text: '돌아가는 자동 포탑 4대 갖추기', count: 'turret', n: 4, coin: 150 },
+  { id: 'steam', title: '물 없는 물레', text: '증기 기관 놓기', ev: 'place', k: 'steam_engine', n: 1, pt: 1 },
+  { id: 'brass', title: '노란 산', text: '놋쇠 주괴 150개 만들기', ev: 'made', k: 'brass_ingot', n: 150, coin: 400 },
+  { id: 'heart', title: '심장을 만드는 손', text: '태엽 심장 20개 만들기', ev: 'made', k: 'precision', n: 20, pt: 2 },
+  { id: 'mass', title: '쉬지 않는 공장', text: '기계로 물건 3000개 만들기', ev: 'made', n: 3000, pt: 2 },
+  { id: 'sell2', title: '섬의 큰손', text: '교역 상자로 물건 1000개 팔기', ev: 'sold', n: 1000, coin: 1000 },
+];

@@ -30,10 +30,10 @@ const armsOf = geo => {
 };
 const armShow = Array.from({ length: 6 }, (_, d) => (e, t, m) => { if (e.arms !== undefined && !(e.arms >> d & 1)) m.makeScale(0, 0, 0); });
 const links = (w, e) => { let b = 0; DIR.forEach(([x, y, z], d) => { const n = w.entity(e.x + x, e.y + y, e.z + z); if (n && isKinetic(n.type) && connects(n, d ^ 1)) b |= 1 << d; }); return b || 3; };
-export async function loadModels(set = 'hi', progress = () => {}) {
-  const entries = MODEL_FILES.map(k => [k, `assets/models/${set}/${k}.glb`]); let done = 0; if (!entries.length) return;
+export async function loadModels(set = 'hi', progress = () => {}, names = MODEL_FILES, each) {
+  const entries = names.map(k => [k, `assets/models/${set}/${k}.glb`]); let done = 0; if (!entries.length) return;
   const { GLTFLoader, cloneSkinned } = await import('../../vendor/gltf.min.js'), L = new GLTFLoader(), bitmap = globalThis.createImageBitmap; globalThis.createImageBitmap = undefined; // blob: 주소를 fetch 하지 못하는 화면에서도 그림을 읽게 한다
-  await Promise.all(entries.map(async ([k, url]) => {
+  const one = async ([k, url]) => {
     try {
       const f = await L.loadAsync(url); glb[k] = { ...f, clone: () => cloneSkinned(f.scene) };
       if (MACHINE_MODELS[k]) { // 노드 이름: spin_ 은 X축으로 돌고, part숫자_ 는 임시 도형의 같은 번호 조각처럼 움직이고, 나머지는 고정된다
@@ -45,7 +45,8 @@ export async function loadModels(set = 'hi', progress = () => {}) {
       }
     } catch (err) { console.warn('모델을 읽지 못해 임시 도형을 씁니다:', k, err); }
     progress(++done / entries.length);
-  })); globalThis.createImageBitmap = bitmap;
+  };
+  try { if (each) for (const e of entries) { await one(e); each(e[0]); await new Promise(r => setTimeout(r, 60)); } else await Promise.all(entries.map(one)); } finally { globalThis.createImageBitmap = bitmap; }
 }
 
 // 손에 드는 모델. 없으면 null (그때는 픽셀 그림을 세워서 쓴다)
@@ -85,6 +86,8 @@ export class MachineView {
   // 레일 위 수레의 자리와 기울기. 바퀴는 달린 만큼 돈다
   seat(e, c, dt) { if (c.X === undefined) { const q = cartPos(e, c); Object.assign(c, { X: q.x, Y: q.y, Z: q.z, yaw: q.yaw, tilt: q.tilt }); } const y = c.Y + 0.52 + (c.tilt ? 0.1 : 0); c.mat ||= new THREE.Matrix4(); c.mat.makeRotationY(c.yaw - Math.PI / 2).multiply(tmp.makeRotationZ(c.tilt * Math.PI / 4)); c.mat.setPosition(c.X, y, c.Z); c.angle = ((c.angle || 0) + c.v * dt * 5) % 6.2832; c.light = e.light; c.load = c.slots.some(Boolean); }
   swap(world) { this.world = world; this.version = -1; this.t = 0; }
+  // 모델을 나중에 받았을 때: 임시 도형으로 만든 것을 버리고 다시 만든다
+  renew(k) { for (const p of this.pools[k] || []) if (p.mesh) { this.scene.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.dispose(); } delete this.pools[k]; this.version = -1; }
 }
 // 줄기둥 사이에 걸린 줄, 하늘의 찢어진 밤덮개, 접는 연
 export class Extras {

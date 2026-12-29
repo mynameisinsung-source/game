@@ -49,8 +49,8 @@ function pixel(kind, col) {
 export const ICON = {}, PIXELS = {}; // 이름 -> dataURL, 이름 -> 도트 배열
 export let atlas; export const CELL = {}; export const COLS = 12;
 
-export function buildIcons(renderer) {
-  const S = 64, keys = Object.keys(ITEMS), rows = Math.ceil(keys.length / COLS), big = document.createElement('canvas'); big.width = COLS * S; big.height = rows * S; const G = big.getContext('2d'); G.imageSmoothingEnabled = false;
+export function buildIcons(renderer, only) { // only: 나중에 받은 모델의 그림만 다시 찍을 이름들
+  const S = 64, keys = Object.keys(ITEMS), rows = Math.ceil(keys.length / COLS), big = only ? atlas.image : document.createElement('canvas'); if (!only) { big.width = COLS * S; big.height = rows * S; } const G = big.getContext('2d'); G.imageSmoothingEnabled = false;
   const R = 128, rt = new THREE.WebGLRenderTarget(R, R), buf = new Uint8Array(R * R * 4), scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50), root = new THREE.Group();
   scene.add(root, new THREE.HemisphereLight('#ffffff', '#8a7a6a', 2.2)); const sun = new THREE.DirectionalLight('#fff4e0', 2.4); sun.position.set(1, 2.4, 2); scene.add(sun);
   cam.position.set(6, 5.2, 7); cam.lookAt(0, 0, 0);
@@ -64,6 +64,7 @@ export function buildIcons(renderer) {
     g.putImageData(im, 0, 0); return cv;
   };
   keys.forEach((k, i) => {
+    if (only && !only.includes(k)) return;
     const it = ITEMS[k], cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
     if (it.art) { const px = PIXELS[k] = pixel(...it.art); px.forEach((r, y) => r.forEach((c, x) => { if (c) { g.fillStyle = c; g.fillRect(x * 4, y * 4, 4, 4); } })); }
     else {
@@ -80,9 +81,9 @@ export function buildIcons(renderer) {
       if (root.children.length) { g.imageSmoothingEnabled = true; g.drawImage(shoot(zoom), 0, 0, S, S); }
       root.rotation.y = 0;
     }
-    ICON[k] = cv.toDataURL(); CELL[k] = [i % COLS, (i / COLS) | 0]; G.drawImage(cv, (i % COLS) * S, ((i / COLS) | 0) * S);
+    ICON[k] = cv.toDataURL(); CELL[k] = [i % COLS, (i / COLS) | 0]; if (only) G.clearRect((i % COLS) * S, ((i / COLS) | 0) * S, S, S); G.drawImage(cv, (i % COLS) * S, ((i / COLS) | 0) * S);
   });
-  renderer.setClearColor(old[0], old[1]); renderer.toneMapping = old[2]; rt.dispose();
+  renderer.setClearColor(old[0], old[1]); renderer.toneMapping = old[2]; rt.dispose(); if (only) { atlas.needsUpdate = true; return; }
   atlas = new THREE.CanvasTexture(big); Object.assign(atlas, { colorSpace: THREE.SRGBColorSpace, magFilter: THREE.NearestFilter, minFilter: THREE.LinearFilter, generateMipmaps: false }); atlas.userData = { rows };
 }
 // 손에 드는 도트 아이템: 도트마다 작은 상자

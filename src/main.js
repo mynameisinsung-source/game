@@ -5,7 +5,7 @@ import { shared, loadSurfaces } from './render/materials.js';
 import { Terrain } from './render/terrain.js';
 import { buildIcons, itemMesh } from './render/icons.js';
 import { MachineView, ItemView, Particles, Sky, Puppet, Extras, loadModels, heldModel } from './render/view.js';
-import { MACHINE_MODELS, orient, C as COL, Build } from './render/models.js';
+import { MACHINE_MODELS, MODEL_FILES, FIRST_MODELS, orient, C as COL, Build } from './render/models.js';
 import { Game, readSave, clearSave } from './game/game.js';
 import { MACHINES } from './data/machines.js';
 import { BLOCKS } from './data/blocks.js';
@@ -31,13 +31,15 @@ const resize = () => { const w = innerWidth, h = innerHeight; renderer.setPixelR
 
 // ---- 준비
 progress(0.05); await tick();
-shared.uTiles.value = await buildTiles(); if (settings.fine) await loadSurfaces(renderer); await loadModels(settings.fine ? 'hi' : 'lite', r => progress(0.05 + r * 0.12)); progress(0.17); await tick(); buildIcons(renderer); progress(0.25); await tick();
-const sky = new Sky(scene, settings.shadow), particles = new Particles(scene), save = readSave(), game = new Game({ scene, sky, particles }); game.settings = settings;
+shared.uTiles.value = await buildTiles(); if (settings.fine) await loadSurfaces(renderer); const kept = readSave(), set = settings.fine ? 'hi' : 'lite', early = !kept || (kept.region || 'mul') === 'mul'; await loadModels(set, r => progress(0.05 + r * 0.12), early ? FIRST_MODELS : MODEL_FILES); progress(0.17); await tick(); buildIcons(renderer); progress(0.25); await tick();
+const sky = new Sky(scene, settings.shadow), particles = new Particles(scene), save = kept, game = new Game({ scene, sky, particles }); game.settings = settings;
 const pal = {}; game.palette = b => pal[b.key] ??= (() => { const t = TILE_CANVAS[TILE[b.tiles.side]].getContext('2d').getImageData(0, 0, 32, 32).data, o = []; for (let i = 0; i < 40 && o.length < 5; i++) { const j = ((i * 397) % 1024) * 4; if (t[j + 3] > 100) o.push(`rgb(${t[j]},${t[j + 1]},${t[j + 2]})`); } return o; })();
 game.start(save, r => progress(0.25 + r * 0.3)); progress(0.6); await tick();
 const terrain = new Terrain(scene, game.world), machines = new MachineView(scene, game.world), items = new ItemView(scene), body = new Puppet(scene, 'player'), extras = new Extras(scene); terrain.radius = settings.view;
 for (let left = 1, i = 0; left > 0 && i < 60; i++) { left = terrain.update(game.player.x, game.player.z, 40); progress(Math.min(0.99, 0.62 + i * 0.02)); await tick(); }
 
+// 뒤 막의 모델은 노는 동안 하나씩 받는다. 다른 지역으로 떠나기 전에는 다 받을 때까지 기다린다
+let lateDone = 1; const late = early ? (lateDone = 0, loadModels(set, r => { lateDone = r; }, MODEL_FILES.filter(k => !FIRST_MODELS.includes(k)), k => { if (MACHINE_MODELS[k]) { machines.renew(k); if (ITEMS[k]) buildIcons(renderer, [k]); } })).catch(e => console.warn(e)) : null;
 // ---- 화면 상태
 let playing = false, busy = false;
 const ui = new UI({
@@ -49,7 +51,7 @@ const fill = async bar => { for (let left = 1, i = 0; left > 0 && i < 60; i++) {
 let going = false;
 async function go(to, name) {
   if (going) return; going = true; ui.close(); playing = false; input.active = false; const el = $('trip'), bar = r => { el.querySelector('i').style.width = `${r * 100}%`; }; el.querySelector('b').textContent = name; el.hidden = false; bar(0.05); await new Promise(r => setTimeout(r, 60));
-  try { game.travel(to, r => bar(0.05 + r * 0.5)); terrain.swap(game.world); machines.swap(game.world); ui.drawMapBase(); smoothY = game.player.y; await fill(bar); } finally { el.hidden = true; going = false; playing = true; input.active = !busy; if (!busy) input.lock(); }
+  try { if (lateDone < 1) { const t = setInterval(() => bar(0.04 + lateDone * 0.4), 200); await late; clearInterval(t); } game.travel(to, r => bar(0.05 + r * 0.5)); terrain.swap(game.world); machines.swap(game.world); ui.drawMapBase(); smoothY = game.player.y; await fill(bar); } finally { el.hidden = true; going = false; playing = true; input.active = !busy; if (!busy) input.lock(); }
 }
 function setVol() { vol.sfx = settings.sfx; vol.music = settings.music; setVolume(); input.sens = settings.sens; }
 $('panel').addEventListener('input', e => { const k = e.target.dataset.set; if (!k) return; settings[k] = e.target.type === 'checkbox' ? e.target.checked : +e.target.value; keep(); setVol(); terrain.radius = settings.view; if (k === 'shadow') { renderer.shadowMap.enabled = settings.shadow; sky.setShadows(settings.shadow); scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); } });

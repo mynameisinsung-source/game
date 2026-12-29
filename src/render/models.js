@@ -20,6 +20,8 @@ export const MODEL_FILES = [
   'npc_shwim', 'nureum', 'glassbug',
   'npc_dodam', 'listen_chair', 'firstbell',
 ];
+// 1막에서 바로 쓰는 것. 새로 시작하면 이것만 받고 들어가고, 나머지는 노는 동안 받는다
+export const FIRST_MODELS = MODEL_FILES.filter(k => /^held_(?!hour)/.test(k) || ['shaft', 'cog', 'big_cog', 'gearbox', 'crank', 'waterwheel', 'belt', 'chest', 'funnel', 'splitter', 'trade_box', 'furnace', 'millstone', 'press', 'drill', 'assembler', 'turret', 'winder', 'signpost', 'player', 'npc_miller', 'npc_smith', 'npc_kid', 'ttalkkak', 'hollow', 'rustbug', 'boiler', 'sheep', 'boss'].includes(k));
 const V = (...a) => new THREE.Vector3(...a), M = () => new THREE.Matrix4();
 export const C = { wood: '#a8784a', woodD: '#7a5230', woodL: '#c89a66', stone: '#8b9093', stoneD: '#666b70', stoneL: '#a9aeb0', brass: '#d9a546', brassL: '#f2cb72', brassD: '#94672a', copper: '#cf7548', copperD: '#8d4a2c', iron: '#8e979d', ironD: '#565e65', ironL: '#c3cbd0', dark: '#2b2d31', teal: '#6fd8c8', glow: '#ffb84a', cloth: '#e9dcc0', red: '#b8433a' };
 

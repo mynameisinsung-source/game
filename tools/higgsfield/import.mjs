@@ -3,9 +3,10 @@
 // 사용법: 게임 밖의 빈 폴더에서
 //   npm i @gltf-transform/core@4 @gltf-transform/extensions@4 @gltf-transform/functions@4 meshoptimizer sharp three
 //   이 폴더의 파일 셋을 그곳에 복사하고 node import.mjs <받은 폴더> <게임의 assets/models> [이름...]
+//   손에 드는 물건(characters.json의 hold)은 <받은 폴더> 옆의 props 폴더에 둔다. 원본은 PR #3의 assets/models/held_*.glb
 import { NodeIO, Logger } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, prune, quantize, resample, weld, simplifyPrimitive } from '@gltf-transform/functions';
+import { dedup, prune, quantize, resample, weld, simplifyPrimitive, mergeDocuments, unpartition } from '@gltf-transform/functions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { Quaternion as Q, Vector3 as V, Matrix4 as M4, Euler } from 'three';
 import sharp from 'sharp';
@@ -86,6 +87,25 @@ function build(d, key, o, mode) {
   const sc = R.listScenes()[0]; if (!sc.listChildren().includes(root)) sc.addChild(root); for (const n of sc.listChildren()) if (n !== root && !n.getMesh()) n.dispose();
 }
 
+// 긴 막대는 팔이 어떻게 움직여도 곧게 서 있게, 동작마다 손의 회전을 되돌리는 키를 넣는다. 손이 낮아지면 끝이 바닥에 닿게 밀어 올린다.
+const upright = (d, hand, box, low, y) => {
+  const line = []; for (let n = hand; n; n = n.getParentNode()) line.unshift(n); const buf = d.getRoot().listBuffers()[0];
+  for (const an of d.getRoot().listAnimations()) {
+    const ch = {}; let end = 0; for (const c of an.listChannels()) { const i = line.indexOf(c.getTargetNode()); if (i < 0) continue; const s = c.getSampler(), t = s.getInput(); ch[i + c.getTargetPath()] = s; end = Math.max(end, t.getElement(t.getCount() - 1, [])[0]); }
+    const val = (i, p, t, base) => { const s = ch[i + p]; if (!s) return base; const I = s.getInput(), O = s.getOutput(), n = I.getCount(); let k = 0; while (k < n - 2 && I.getScalar(k + 1) <= t) k++; const a = O.getElement(k, []), b = O.getElement(Math.min(n - 1, k + 1), []), t0 = I.getScalar(k), t1 = I.getScalar(Math.min(n - 1, k + 1)), f = t1 > t0 ? Math.min(1, Math.max(0, (t - t0) / (t1 - t0))) : 0; return p === 'rotation' ? new Q(...a).slerp(new Q(...b), f).toArray() : a.map((v, j) => v + (b[j] - v) * f); };
+    const N = Math.max(2, Math.ceil(end * 24) + 1), T = [], RO = [], TR = [];
+    for (let j = 0; j < N; j++) { const t = end * j / (N - 1), m = new M4(); line.forEach((n, i) => m.multiply(new M4().compose(new V(...val(i, 'translation', t, n.getTranslation())), new Q(...val(i, 'rotation', t, n.getRotation())), new V(...n.getScale())))); const pos = new V(), q = new Q(), sc = new V(); m.decompose(pos, q, sc); q.invert(); T.push(t); RO.push(...q.toArray()); TR.push(...new V(0, Math.max(y, -low - pos.y), 0).applyQuaternion(q).toArray()); }
+    const acc = (type, a) => d.createAccessor().setType(type).setArray(new Float32Array(a)).setBuffer(buf), I = acc('SCALAR', T); for (const [p, type, a] of [['rotation', 'VEC4', RO], ['translation', 'VEC3', TR]]) { const s = d.createAnimationSampler().setInput(I).setOutput(acc(type, a)).setInterpolation('LINEAR'); an.addSampler(s).addChannel(d.createAnimationChannel().setTargetNode(box).setTargetPath(p).setSampler(s)); }
+  }
+};
+// 물건 GLB(원점이 쥐는 자리, 위가 +Y)를 오른손에 붙인다. rest면 끝이 바닥에 닿게 위아래로 옮긴다. 물건 재질은 이름만 남겨 게임이 같은 이름의 그림을 붙인다.
+const hold = async (d, o, mode) => {
+  const R = d.getRoot(), sc = R.listScenes()[0], had = new Set(R.listScenes()), p = await io.read(path.join(src, '..', 'props', o.hold.file + '.glb')); for (const m of p.getRoot().listMaterials()) { const t = m.getBaseColorTexture(); if (t && mode === 'lite') { const { channels: c } = await sharp(t.getImage()).stats(), f = m.getBaseColorFactor(); m.setBaseColorFactor([...[0, 1, 2].map(i => f[i] * (c[i].mean / 255) ** 2.2), 1]); } m.setBaseColorTexture(null).setNormalTexture(null).setMetallicRoughnessTexture(null).setOcclusionTexture(null).setEmissiveTexture(null); }
+  mergeDocuments(d, p); const extra = R.listScenes().find(x => !had.has(x)), hand = R.listNodes().find(n => n.getName() === 'handR'), box = d.createNode('held').setRotation(new Q().setFromEuler(new Euler(...(o.hold.turn || [0, 0, 0]).map(v => v * Math.PI / 180))).toArray()); let low = 0;
+  for (const n of extra.listChildren()) { extra.removeChild(n); box.addChild(n); n.traverse(x => { for (const q of x.getMesh()?.listPrimitives() || []) { low = Math.min(low, q.getAttribute('POSITION').getMin([])[1] + x.getTranslation()[1]); if (mode === 'lite' && q.getIndices()) simplifyPrimitive(q, { simplifier: MeshoptSimplifier, ratio: 0.4, error: 0.01 }); } }); } extra.dispose();
+  const y = o.hold.rest ? -low - hand.getWorldTranslation()[1] : 0; box.setTranslation([0, y, 0]); console.log('  든 것', o.hold.file, '손 높이', hand.getWorldTranslation()[1].toFixed(2), '옮김', y.toFixed(2)); hand.addChild(box); if (o.hold.rest) upright(d, hand, box, low, y); R.setDefaultScene(sc); await d.transform(unpartition());
+};
+
 await Promise.all((only.length ? only : Object.keys(table)).flatMap(key => Object.keys(SETS).map(async mode => {
   const o = table[key], f = path.join(src, (o.base || key) + '.glb'); if (!fs.existsSync(f)) { if (mode === 'hi') console.log('없음', key); return; }
   const d = await io.read(f), q = SETS[mode]; d.setLogger(new Logger(Logger.Verbosity.SILENT)); build(d, key, o, mode);
@@ -94,6 +114,7 @@ await Promise.all((only.length ? only : Object.keys(table)).flatMap(key => Objec
   await d.transform(prune({ keepLeaves: true, keepExtras: true })); for (const t of d.getRoot().listTextures()) { const w = t.getName() === 'face' ? q.face : q.tex, nm = d.getRoot().listMaterials().some(m => m.getNormalTexture() === t); t.setImage(new Uint8Array(await sharp(nm ? t.getImage() : await lift(t.getImage(), o.lift ?? q.lift, o.tint)).resize(w, w, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: q.q, mozjpeg: true }).toBuffer())).setMimeType('image/jpeg'); }
   await d.transform(dedup(), resample(), weld());
   for (const m of d.getRoot().listMeshes()) for (const p of m.listPrimitives()) { const n = p.getIndices().getCount() / 3, f = p.getMaterial().getName() === 'face', nf = f ? n : m.listPrimitives().reduce((a, x) => a + (x.getMaterial().getName() === 'face' ? x.getIndices().getCount() / 3 : 0), 0); if (!f) simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio: Math.min(1, (q.tris - nf) / n), error: mode === 'hi' ? 0.004 : 0.012, lockBorder: true }); }
+  if (o.hold) await hold(d, o, mode); // 손에 든 물건
   await d.transform( quantize({ pattern: /^(NORMAL|TEXCOORD|JOINTS|WEIGHTS)/, quantizeNormal: 8, quantizeTexcoord: 12, quantizeWeight: 8 }), prune({ keepLeaves: true, keepExtras: true }));
   const out = path.join(dst, mode, key + '.glb'); fs.mkdirSync(path.dirname(out), { recursive: true }); await io.write(out, d); console.log(mode, key, before, '→', count(), (fs.statSync(out).size / 1024 | 0) + 'KB');
 })));

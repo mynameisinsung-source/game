@@ -6,7 +6,15 @@
   "h": 1.72
  },
  "npc_smith": {
-  "h": 1.52
+  "h": 1.52,
+  "hold": {
+   "file": "held_big_hammer",
+   "turn": [
+    180,
+    0,
+    0
+   ]
+  }
  },
  "npc_kid": {
   "h": 1.55
@@ -40,7 +48,11 @@
   "h": 1.74,
   "drop": [
    "sit"
-  ]
+  ],
+  "hold": {
+   "file": "held_hour_lance",
+   "rest": true
+  }
  },
  "npc_haeon": {
   "h": 1.16,

@@ -58,5 +58,14 @@ add('sail_yellow', '노란 돛천', { hard: 0.4 });
 add('sail_white', '흰 돛천', { hard: 0.4 });
 add('heath', '바람 풀밭', { hard: 0.7, drop: 'dirt', tiles: { top: 'heath_top', side: 'heath_side', bottom: 'dirt' } });
 
+// 3막 쇠못벌
+add('rust_soil', '붉은 흙', { hard: 0.6, tiles: { top: 'rust_top', side: 'rust_soil', bottom: 'rust_soil' } });
+add('rust_rock', '녹슨 바위', rock(2.6, 1));
+add('nail_iron', '못쇠', { ...rock(5, 3), tiles: { top: 'nail_top', side: 'nail_iron', bottom: 'nail_top' } });
+add('patina', '구리 녹판', rock(2.2, 1));
+add('junk', '엉킨 고철', { ...rock(40, 3), drop: 'scrap' }); // 분쇄기는 한입에 부순다
+add('bell_shelf', '종 선반', { hard: Infinity, drop: null, tiles: { top: 'planks', side: 'bell_shelf', bottom: 'planks' } });
+add('rustgrass', '마른 풀', { ...cross, drop: null });
+
 export const BLOCKS = list;
 export const B = Object.fromEntries(list.map(b => [b.key, b.id]));

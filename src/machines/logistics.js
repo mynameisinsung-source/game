@@ -1,12 +1,12 @@
 // 물건의 흐름: 벨트, 가공 기계, 상자. 화면에 의존하지 않는 순수 시뮬레이션.
 import { MACHINES, DIR } from '../data/machines.js';
-import { MILL, SMELT, PRESS, FUEL, ASSEMBLE, ITEMS } from '../data/items.js';
+import { MILL, SMELT, PRESS, CRUSH, FUEL, ASSEMBLE, ITEMS } from '../data/items.js';
 import { BLOCKS, B } from '../data/blocks.js';
 import { solve, sourceRpm, FLY_CAP } from './kinetics.js';
 
 const GAP = 0.25, STACK = 32, CHEST = 18;
-const SINGLE = { millstone: MILL, furnace: SMELT, press: PRESS };
-const TIME = { millstone: 3.2, press: 2.6, assembler: 4, drill: 4, furnace: 3.5 }; // 16rpm 기준 초
+const SINGLE = { millstone: MILL, furnace: SMELT, press: PRESS, crusher: CRUSH };
+const TIME = { millstone: 3.2, press: 2.6, assembler: 4, drill: 4, furnace: 3.5, crusher: 2.6 }; // 16rpm 기준 초
 
 export function newMachine(type, x, y, z, d, axis) {
   const e = { type, x, y, z, d, axis, rpm: 0, angle: 0 };
@@ -14,7 +14,8 @@ export function newMachine(type, x, y, z, d, axis) {
   if (type === 'sorter') Object.assign(e, { held: null, turn: 0, cool: 0, want: null });
   if (type === 'chest') e.slots = Array(CHEST).fill(null);
   if (SINGLE[type] || type === 'assembler' || type === 'drill') Object.assign(e, { inp: {}, out: {}, prog: 0 });
-  if (type === 'furnace' || type === 'steam_engine') { e.burn = 0; e.fuel = {}; }
+  if (type === 'gripper') Object.assign(e, { held: null, prog: 0, cool: 0 });
+  if (type === 'furnace' || type === 'steam_engine' || type === 'sunfire') { e.burn = 0; e.fuel = {}; }
   if (type === 'assembler') e.recipe = 0;
   if (type === 'splitter' || type === 'funnel') { e.held = null; e.turn = 0; e.cool = 0; }
   if (type === 'crank') e.wind = 0;
@@ -56,9 +57,9 @@ export function accept(ctx, e, k, dir, dry = false) {
     }
     case 'trade_box': if (ITEMS[k].bound || !ITEMS[k].price) return false; if (!dry) { e.sold++; ctx.emit('sold', { k, e }); } return true;
     case 'sorter': case 'splitter': if (e.held) return false; if (!dry) { e.held = k; e.cool = 0.15; } return true;
-    case 'steam_engine': if (k !== 'sunstone' || (e.fuel[k] || 0) >= STACK) return false; if (!dry) add(e.fuel, k); return true;
+    case 'steam_engine': case 'sunfire': if (k !== 'sunstone' || (e.fuel[k] || 0) >= (e.type === 'sunfire' ? 16 : STACK)) return false; if (!dry) add(e.fuel, k); return true;
     case 'furnace': if (k === 'sunstone') { if ((e.fuel[k] || 0) >= STACK) return false; if (!dry) add(e.fuel, k); return true; } // fallthrough
-    case 'millstone': case 'press': if (!SINGLE[e.type][k] || (e.inp[k] || 0) >= STACK) return false; if (!dry) add(e.inp, k); return true;
+    case 'millstone': case 'press': case 'crusher': if (!SINGLE[e.type][k] || (e.inp[k] || 0) >= STACK) return false; if (!dry) add(e.inp, k); return true;
     case 'assembler': { const need = ASSEMBLE[e.recipe].need[k]; if (!need || (e.inp[k] || 0) >= need * 4) return false; if (!dry) add(e.inp, k); return true; }
   }
   return false;
@@ -83,11 +84,21 @@ export class Factory {
     for (const e of world.entities.values()) if (MACHINES[e.type].source) {
       if (e.wind > 0) e.wind = Math.max(0, e.wind - dt);
       if (e.type === 'steam_engine') { if (e.burn > 0) e.burn -= dt; if (e.burn <= 0 && e.fuel.sunstone) { add(e.fuel, 'sunstone', -1); e.burn = 24; } }
+      if (e.type === 'sunfire') { if (e.burn > 0) e.burn -= dt; if (e.burn <= 0 && e.fuel.sunstone) { add(e.fuel, 'sunstone', -1); e.burn = 45; } }
       key += sourceRpm(world, e) + ',';
     } else if (e.type === 'flywheel') key += e.charge > 0 ? 'f' : '-'; else if (e.type === 'winch') { if (e.wind > 0) e.wind = Math.max(0, e.wind - dt); e.rpm = e.wind > 0 ? 12 : 0; }
     this.lamp = false;
     if (world.version !== this.version || key !== this.key) { this.version = world.version; this.key = key; this.nets = solve(world); this.ctx.emit('power', {}); }
     for (const e of world.entities.values()) { e.angle = (e.angle + (e.rpm || 0) * dt * Math.PI / 30) % (Math.PI * 48); this.step(e, dt); }
+  }
+  // 분쇄기가 앞의 엉킨 고철을 가까운 것부터 씹어 길을 낸다 (폭 3, 높이 3, 깊이 6)
+  chew(e, dt, sp) {
+    const { ctx } = this, w = ctx.world; if ((e.look = (e.look || 0) - dt) <= 0 || !e.prey) {
+      if (e.look > 0) return false; e.look = 0.5; e.prey = null; const [a, , c] = DIR[e.d]; let bd = 99;
+      for (let k = 1; k <= 6; k++) for (let s = -1; s <= 1; s++) for (let y = 0; y < 3; y++) { const p = [e.x + a * k + c * s, e.y + y, e.z + c * k + a * s], d = k * 4 + Math.abs(s) + y; if (d < bd && w.get(...p) === B.junk) { bd = d; e.prey = p; } }
+    }
+    if (!e.prey) { e.chew = 0; return false; } e.busy = true; e.chew = (e.chew || 0) + dt * sp / 0.55; if (e.chew < 1) return true; e.chew = 0; const p = e.prey; e.prey = null; e.look = 0; if (w.get(...p) !== B.junk) return true;
+    w.set(...p, 0); ctx.emit('crunch', { x: p[0], y: p[1], z: p[2], e }); if ((p[0] + p[1] + p[2]) % 3 === 0 && total(e.out) < STACK) add(e.out, 'scrap'); return true;
   }
   step(e, dt) {
     const { ctx } = this, { world } = ctx, sp = Math.abs(e.rpm || 0) / 16 * this.bonus;
@@ -138,8 +149,9 @@ export class Factory {
         for (let i = 0; i < 3; i++) { const d = outs[(e.turn + i) % 3]; if (accept(ctx, front(world, e, d), e.held, d)) { e.held = null; e.turn = (e.turn + i + 1) % 3; return; } }
         return;
       }
+      case 'crusher': if (sp && this.chew(e, dt, sp)) return; // fallthrough
       case 'millstone': case 'press': case 'furnace': {
-        eject(ctx, e, e.d);
+        eject(ctx, e, e.type === 'crusher' ? e.d ^ 1 : e.d);
         const k = Object.keys(e.inp)[0], rec = SINGLE[e.type][k];
         let rate = sp;
         if (e.type === 'furnace') {
@@ -147,9 +159,9 @@ export class Factory {
           if (e.burn <= 0 && k && total(e.out) < STACK) for (const f in e.fuel) { add(e.fuel, f, -1); e.burn += FUEL[f]; break; }
           if (e.burn <= 0) rate = 0;
         }
-        if (!k || !rate || total(e.out) >= STACK) return;
+        if (!k || !rate || total(e.out) >= (e.type === 'crusher' ? 128 : STACK)) return;
         e.busy = true; e.prog += dt * rate / TIME[e.type];
-        if (e.prog >= 1) { e.prog = 0; if (e.type === 'furnace') e.burn = Math.max(0, e.burn - 1); add(e.inp, k, -1); add(e.out, rec[0], rec[1]); ctx.emit('made', { k: rec[0], n: rec[1], e }); }
+        if (e.prog >= 1) { e.prog = 0; if (e.type === 'furnace') e.burn = Math.max(0, e.burn - 1); add(e.inp, k, -1); add(e.out, rec[0], rec[1]); ctx.emit('made', { k: rec[0], n: rec[1], e }); if (e.type === 'crusher') ctx.emit('crushed', { k, e }); }
         return;
       }
       case 'assembler': {
@@ -169,9 +181,17 @@ export class Factory {
         if (e.prog >= 1) { e.prog = 0; if (b.drop) { add(e.out, b.drop); ctx.emit('drilled', { k: b.drop, n: 1, e }); } if (!b.vein) world.set(x, y, z, B.air); }
         return;
       }
+      case 'gripper': { // 뒤에서 집어 앞에 놓는다. 한 칸 건너까지 닿는다
+        if (!sp) return; const reach = d => { for (const n of [1, 2]) { const o = world.entity(e.x + DIR[d][0] * n, e.y, e.z + DIR[d][2] * n); if (o && o.type !== 'shaft' && o.type !== 'gearbox') return o; } return null; };
+        if (e.prog > 0) { e.busy = true; e.prog = Math.min(1, e.prog + dt * sp / 0.9); if (e.prog < 1) return; const o = reach(e.d); if (o ? accept(ctx, o, e.held, e.d) : !BLOCKS[world.get(e.x + DIR[e.d][0], e.y, e.z + DIR[e.d][2])].solid && (ctx.spill(e.held, 1, e.x + 0.5 + DIR[e.d][0] * 1.4, e.y + 0.6, e.z + 0.5 + DIR[e.d][2] * 1.4), true)) { e.held = null; e.prog = 0; e.cool = 0.5; } return; }
+        if ((e.cool -= dt * sp) > 0) return; e.cool = 0.25; const b = reach(e.d ^ 1), f = reach(e.d); let k = null;
+        const want = q => !f || accept(ctx, f, q, e.d, true);
+        if (b) { if (b.type === 'belt') { const i = b.items.findLastIndex(q => want(q.k)); if (i >= 0) k = b.items.splice(i, 1)[0].k; } else if (b.type === 'chest') { const i = b.slots.findIndex(s => s && !ITEMS[s.k].bound && want(s.k)); if (i >= 0) { k = b.slots[i].k; if (--b.slots[i].n <= 0) b.slots[i] = null; } } else if (b.out) { k = Object.keys(b.out).find(want); if (k) add(b.out, k, -1); } }
+        k ||= ctx.grab?.(e.x + 0.5 - DIR[e.d][0] * 1.5, e.y + 0.5, e.z + 0.5 - DIR[e.d][2] * 1.5, 1.3, want); if (k) { e.held = k; e.prog = 0.01; } return;
+      }
       case 'flywheel': { // 도는 동안 채우고, 다른 동력이 없으면 쓴다
         if (!e.net || !e.rpm) return; if (e.net.coast) { e.charge = Math.max(0, e.charge - dt / 70 * Math.max(0.35, e.net.load / (FLY_CAP * e.net.wheels))); return; }
-        e.keep = Math.abs(e.rpm); e.charge = Math.min(1, e.charge + dt / 22); return;
+        e.keep = Math.abs(e.rpm); e.borrow = e.net.borrow; e.charge = Math.min(1, e.charge + dt / 22); return;
       }
       case 'spinlamp': { const on = !!e.rpm; if (on !== !!e.on && !this.lamp) { this.lamp = true; e.on = on; world.setGlow(e.x, e.y, e.z, on ? 15 : 0); } return; } // 빛 계산이 무거워 한 번에 하나씩
       case 'turret': if (sp) { e.cool -= dt * sp; if (e.cool <= 0 && ctx.shoot(e)) e.cool = 1.4; } return;
@@ -179,7 +199,7 @@ export class Factory {
   }
 }
 // 저장용으로 계산값을 뺀 사본
-export const packMachine = ({ net, busy, rpm, light, ...e }) => e;
+export const packMachine = ({ net, busy, rpm, light, prey, look, chew, ...e }) => e;
 // 기계를 떼어 낼 때 나오는 물건들
 export function contents(e) {
   const r = {};

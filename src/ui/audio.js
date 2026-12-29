@@ -17,11 +17,14 @@ const S = {
   die: () => { tone(300, 0.5, 0.2, 'sawtooth', 40); hiss(0.5, 0.3, 1500, 0.8, 'bandpass', 200); }, shoot: () => { hiss(0.2, 0.4, 2400, 0.6, 'bandpass', 500); tone(170, 0.12, 0.25, 'square', 70); },
   boom: () => { hiss(0.7, 0.9, 260, 0.6, 'lowpass', 50); tone(75, 0.6, 0.6, 'sine', 28); }, eat: () => { hiss(0.06, 0.3, 900); setTimeout(() => hiss(0.06, 0.3, 1100), 110); }, coin: () => { tone(1180, 0.08, 0.1, 'square'); tone(1570, 0.22, 0.1, 'square', 1570, 0.07); },
   level: () => [392, 494, 587, 784].forEach((f, i) => tone(f, 0.4, 0.16, 'triangle', f, i * 0.09)), quest: () => [523, 659, 784].forEach((f, i) => tone(f, 0.5, 0.13, 'triangle', f, i * 0.13)), click: () => tone(700, 0.04, 0.07, 'square', 520),
+  hammer: () => { tone(620, 0.35, 0.22, 'triangle', 540); hiss(0.05, 0.4, 2600, 2); },
   ring: () => { for (const [f, g] of [[196, 0.4], [523, 0.2], [831, 0.12], [1245, 0.07]]) tone(f, 1.8, g, 'sine', f * 0.995); }, jump: () => tone(180, 0.1, 0.07, 'triangle', 300), beep: () => { tone(980, 0.07, 0.08, 'square', 1200); tone(1300, 0.09, 0.08, 'square', 1500, 0.08); }, bad: () => tone(160, 0.14, 0.14, 'square', 120), splash: () => hiss(0.35, 0.3, 900, 0.6, 'bandpass', 300),
 };
 const last = {};
 export function sfx(name, dist = 0) { if (!ac || !S[name] || dist > 24) return; const t = performance.now(); if (t - (last[name] || 0) < 40) return; last[name] = t; const g = master.gain.value; if (dist > 3) { master.gain.setValueAtTime(vol.sfx * Math.max(0.05, 1 - dist / 24), ac.currentTime); S[name](); master.gain.setValueAtTime(vol.sfx, ac.currentTime + 0.12); } else S[name](); void g; }
 // 오르골 같은 배경음악: 다섯 음으로 천천히 이어진다
+// 종틀의 두 소리: 0은 기준음, 1은 어긋난 음
+export function note(kind, g) { if (ac) tone(kind ? 494 : 523, 0.5, g, 'sine', kind ? 490 : 522); }
 export const mood = { night: 0, boss: false };
 function music() {
   const day = [262, 294, 330, 392, 440, 523, 587, 659], dark = [220, 262, 294, 330, 392, 440, 523]; let bar = 0;

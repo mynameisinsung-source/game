@@ -5,7 +5,7 @@ import { MACHINES } from './machines.js';
 export const ITEMS = {};
 const add = (key, name, o = {}) => { ITEMS[key] = { key, name, max: 99, price: 1, ...o }; };
 
-const PLACEABLE = ['dirt', 'cobble', 'sand', 'log', 'planks', 'brick', 'glass', 'snow', 'lamp', 'flower_red', 'flower_blue', 'ruin_brick', 'casing', 'torch', 'roof', 'stone', 'chalk', 'chalk_brick', 'sail_red', 'sail_yellow', 'sail_white'];
+const PLACEABLE = ['dirt', 'cobble', 'sand', 'log', 'planks', 'brick', 'glass', 'snow', 'lamp', 'flower_red', 'flower_blue', 'ruin_brick', 'casing', 'torch', 'roof', 'stone', 'chalk', 'chalk_brick', 'sail_red', 'sail_yellow', 'sail_white', 'rust_soil', 'rust_rock', 'nail_iron', 'patina'];
 for (const k of PLACEABLE) { const b = BLOCKS.find(b => b.key === k); add(k, b.name, { block: b.id }); }
 for (const [k, m] of Object.entries(MACHINES)) if (!m.fixed) add(k, m.name, { machine: k, desc: m.desc, price: 10 });
 
@@ -66,6 +66,9 @@ add('drafting_board', '도담의 제도판', { art: ['board', '#cfe0dc'], equip:
 add('great_needle', '돛등의 바늘', { art: ['needle', '#e9dcc0'], price: 0, desc: '하늘 덮개를 꿰매던 바늘. 끝이 아직 따뜻하다.' });
 add('pass', '한낮 통행증', { art: ['plate', '#e9dcc0'], price: 0, max: 1, desc: '정시국의 도장이 찍혀 있다. 쇠못벌을 지나 오라고 적혀 있다.' });
 
+add('cart_ticket', '한낮행 수레표', { art: ['plate', '#f0b860'], price: 0, max: 1, desc: '저울터에서 한낮까지. 뒷면에 누가 작게 적어 두었다. "도착하면 하늘부터 보지 말 것."' });
+add('small_hammer', '정비 담당의 망치', { art: ['axe', '#9fc7bd'], price: 0, max: 1, desc: '아주 작고 아주 오래 쓴 망치. 열두 번 고치고 열두 번 못 고쳤다.' });
+
 // --- 손 제작법: [결과, 개수, 재료, 분류]
 export const RECIPES = [
   ['planks', 4, { log: 1 }, '기본'], ['stick', 4, { planks: 2 }, '기본'], ['torch', 4, { stick: 1, sunstone: 1 }, '기본'],
@@ -86,6 +89,7 @@ export const RECIPES = [
   ['splitter', 1, { copper_ingot: 2, cog: 1, planks: 2 }, '물류'], ['trade_box', 1, { planks: 6, copper_plate: 2 }, '물류'],
   ['fan', 1, { copper_plate: 3, cog: 2, planks: 2 }, '동력'], ['flywheel', 1, { iron_plate: 4, cobble: 8, shaft: 1 }, '동력'], ['spinlamp', 1, { glass: 2, copper_plate: 1, sunstone: 1 }, '동력'],
   ['mast', 1, { log: 3, cog: 2, stick: 4 }, '동력'], ['chalk_brick', 4, { chalk: 4 }, '기본'], ['sail_white', 2, { wheat: 4 }, '기본'], ['sail_red', 2, { sail_white: 2, flower_red: 1 }, '기본'], ['sail_yellow', 2, { sail_white: 2, sunstone: 1 }, '기본'],
+  ['sunfire', 1, { iron_plate: 2, copper_plate: 2, cobble: 6 }, '동력'], ['crusher', 1, { iron_plate: 6, big_cog: 2, copper_plate: 2 }, '기계'], ['gripper', 1, { iron_plate: 2, cog: 2, copper_plate: 1 }, '물류'], ['patina', 4, { copper_plate: 1, cobble: 4 }, '기본'],
   ['furnace', 1, { cobble: 8 }, '기계'], ['millstone', 1, { cobble: 6, cog: 1 }, '기계'], ['press', 1, { cobble: 4, cog: 2, copper_ingot: 3 }, '기계'],
   ['drill', 1, { copper_plate: 3, cog: 2, planks: 2 }, '기계'], ['assembler', 1, { iron_plate: 4, cog: 4, copper_plate: 2 }, '기계'], ['turret', 1, { iron_plate: 3, cog: 2, copper_plate: 2 }, '기계'],
 ].map(([out, n, need, cat]) => ({ out, n, need, cat }));
@@ -94,6 +98,10 @@ export const RECIPES = [
 export const MILL = {
   wheat: ['flour', 1], raw_copper: ['crushed_copper', 2], raw_iron: ['crushed_iron', 2], raw_zinc: ['crushed_zinc', 2],
   cobble: ['sand', 1], chalk: ['sand', 1], scrap: ['raw_iron', 1],
+};
+export const CRUSH = {
+  scrap: ['raw_iron', 2], raw_copper: ['crushed_copper', 3], raw_iron: ['crushed_iron', 3], raw_zinc: ['crushed_zinc', 3],
+  cobble: ['sand', 2], rust_rock: ['scrap', 1], chalk: ['sand', 2], casing: ['brass_ingot', 1], brick: ['sand', 1],
 };
 export const SMELT = {
   raw_copper: ['copper_ingot', 1], raw_iron: ['iron_ingot', 1], raw_zinc: ['zinc_ingot', 1],

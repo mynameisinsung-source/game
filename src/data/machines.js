@@ -5,10 +5,10 @@ export const MACHINES = {
   cog: { name: '톱니', place: 'axis', load: 0, desc: '옆 톱니와 맞물려 회전을 반대로 전달한다.' },
   big_cog: { name: '큰 톱니', place: 'axis', load: 0, desc: '대각선의 작은 톱니를 두 배 빠르게 돌린다.' },
   gearbox: { name: '기어 상자', place: 'face', load: 0, desc: '여섯 방향으로 회전을 나눈다.' },
-  crank: { name: '손잡이 돌림대', place: 'axis', source: true, rpm: 16, cap: 60, load: 0, desc: '사용하면 잠시 동안 돌아간다.' },
+  crank: { name: '손잡이 돌림대', place: 'axis', source: true, earned: true, rpm: 16, cap: 60, load: 0, desc: '사용하면 잠시 동안 돌아간다.' },
   waterwheel: { name: '물레', place: 'axis', source: true, rpm: 16, cap: 180, load: 0, desc: '바로 옆이나 아래에 물이 있으면 스스로 돈다.' },
   windmill: { name: '풍차', place: 'axis', source: true, rpm: 16, cap: 300, load: 0, desc: '높은 곳일수록 빠르게 돈다.' },
-  steam_engine: { name: '증기 기관', place: 'face', source: true, rpm: 32, cap: 1200, load: 0, desc: '볕돌을 태워 큰 힘을 낸다. 벨트로 연료를 넣을 수 있다.' },
+  steam_engine: { name: '증기 기관', place: 'face', source: true, earned: true, rpm: 32, cap: 1200, load: 0, desc: '볕돌을 태워 큰 힘을 낸다. 벨트로 연료를 넣을 수 있다.' },
   belt: { name: '벨트', place: 'face', load: 2, desc: '도는 기계에 붙거나 옆에서 축을 받으면 물건을 화살표 쪽으로 나른다.' },
   chest: { name: '상자', place: 'face', desc: '물건을 보관한다. 벨트로 넣을 수 있다.' },
   funnel: { name: '투입구', place: 'face', desc: '뒤쪽 상자에서 물건을 꺼내 앞으로 보낸다. 동력이 필요 없다.' },
@@ -27,11 +27,18 @@ export const MACHINES = {
   flywheel: { name: '고름바퀴', place: 'axis', load: 2, desc: '도는 동안 힘을 모았다가, 바람이 멎으면 그 힘으로 계속 돌린다.' },
   spinlamp: { name: '돌림등', place: 'face', load: 6, desc: '회전하는 동안 환하게 빛난다. 둘레에는 적이 나타나지 않는다.' },
   mast: { name: '줄기둥', place: 'face', load: 20, desc: '두 개를 마주 세우고 하나를 돌리면 줄이 걸린다. 건너편을 보고 누르면 타고 간다.' },
+  // 3막 쇠못벌
+  sunfire: { name: '볕돌 화덕', place: 'face', source: true, earned: true, rpm: 16, cap: 420, load: 0, desc: '볕돌을 천천히 태워 돌린다. 물도 바람도 없는 곳에서 쓴다. 벨트로 볕돌을 넣을 수 있다.' },
+  crusher: { name: '분쇄기', place: 'face', load: 90, desc: '원석은 세 배의 가루로, 고철은 쇠 원석 둘로 부순다. 앞에 엉킨 고철이 있으면 길을 뚫는다.' },
+  gripper: { name: '집게팔', place: 'face', load: 24, desc: '뒤에서 물건을 집어 앞에 놓는다. 한 칸 건너까지 닿고, 땅에 떨어진 것도 줍는다.' },
   // 지역에 붙박인 것 (물건으로 얻을 수 없다)
   bigfan: { name: '옛 바람틀', place: 'face', load: 60, fixed: true, desc: '감개터의 바람길을 여는 큰 바람틀.' },
   signpost: { name: '길목 이정표', place: 'face', fixed: true, desc: '다른 지역으로 가는 길.' },
   recorder: { name: '옛 기록통', place: 'face', load: 20, fixed: true, desc: '회전이 들어오면 새겨진 목소리가 나온다.' },
   lockbox: { name: '태엽 자물쇠 상자', place: 'face', fixed: true, desc: '톱니를 순서대로 눌러야 열린다.' },
+  bigclaw: { name: '정비용 큰 집게', place: 'face', load: 60, fixed: true, desc: '감개터의 일꾼을 들어 고치던 집게. 돌아가는 동안 가까이 온 것을 붙잡는다.' },
+  winder: { name: '감개', place: 'face', load: 120, fixed: true, desc: '세상의 태엽을 감는 축과 이어져 있다.' },
+  bellframe: { name: '종틀', place: 'face', fixed: true, desc: '금 간 종을 걸어 떨림을 듣는 틀.' },
   winch: { name: '덮개 줄 감개', place: 'face', fixed: true, desc: '돌리면 하늘 덮개를 당겨 준다.' },
 };
 // 방향 번호: 0:+x 1:-x 2:+y 3:-y 4:+z 5:-z (d^1 = 반대, d>>1 = 축)

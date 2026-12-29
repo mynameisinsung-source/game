@@ -4,7 +4,7 @@ import { buildTiles, TILE, TILE_CANVAS } from './render/textures.js';
 import { shared, loadSurfaces } from './render/materials.js';
 import { Terrain } from './render/terrain.js';
 import { buildIcons, itemMesh } from './render/icons.js';
-import { MachineView, ItemView, Particles, Sky, Puppet, Extras, loadModels } from './render/view.js';
+import { MachineView, ItemView, Particles, Sky, Puppet, Extras, loadModels, heldModel } from './render/view.js';
 import { MACHINE_MODELS, orient, C as COL, Build } from './render/models.js';
 import { Game, readSave, clearSave } from './game/game.js';
 import { MACHINES } from './data/machines.js';
@@ -66,9 +66,13 @@ input.on = act;
 
 // ---- 손에 든 물건
 const armGeo = new Build().box(0, 0, 0, 0.12, 0.6, 0.12, '#3f7f7c').box(0, 0.35, 0, 0.115, 0.13, 0.115, '#8a5a34').geo(), armMat = new THREE.MeshLambertMaterial({ vertexColors: true }), arm = new THREE.Mesh(armGeo, armMat), view = new THREE.Group(), grip = new THREE.Group(); hand.add(view); view.add(arm, grip); arm.position.set(0.06, -0.3, 0.12); arm.rotation.set(-0.9, 0, 0.15); let heldKey, sway = { x: 0, y: 0 };
+const fist = heldModel('hand'); if (fist) { view.remove(arm); fist.rotation.set(0.42, 0.42, 0); fist.scale.setScalar(1.15); fist.visible = false; view.add(fist); }
+const heldMats = () => { const l = []; view.traverse(o => { if (o.isMesh && o.material.envMapIntensity !== undefined) l.push(o.material); }); return l; };
 const bodyGrip = new THREE.Group(); bodyGrip.position.set(0, -0.55, 0.08); const handR = body.model?.getObjectByName('handR'); if (handR) { bodyGrip.position.set(0, 0.06, 0); bodyGrip.rotation.set(Math.PI / 2, 0, 0); handR.add(bodyGrip); } else body.parts.armR?.add(bodyGrip);
 function hold(k) {
-  if (k === heldKey) return; heldKey = k; grip.clear(); bodyGrip.clear(); if (!k) return; const a = itemMesh(k), b = itemMesh(k), it = ITEMS[k]; grip.add(a); bodyGrip.add(b);
+  if (k === heldKey) return; heldKey = k; grip.clear(); bodyGrip.clear(); if (fist) fist.visible = false; if (!k) return; const it = ITEMS[k], real = heldModel(k);
+  if (real) { const b = heldModel(k), t = it.gun ? [0, 1.45, 0] : it.key === 'wrench' ? [-0.35, 0.35, 0.12] : it.sword ? [-0.5, 0.5, 0.32] : [-0.3, 0.7, 0.12]; real.rotation.set(...t); real.scale.setScalar(it.tool ? 0.85 : 1.15); grip.add(real); bodyGrip.add(b); b.rotation.set(0, it.gun ? Math.PI / 2 : -Math.PI / 2, 0); if (fist) fist.visible = true; return; }
+  const a = itemMesh(k), b = itemMesh(k); grip.add(a); bodyGrip.add(b); if (fist) { fist.visible = true; }
   if (a.userData.block) { a.scale.multiplyScalar(0.24); a.position.set(-0.05, 0.05, -0.12); a.rotation.set(0.1, 0.7, 0); b.scale.multiplyScalar(0.3); b.position.set(0, 0, 0.2); }
   else { const tool = it.tool || it.sword || it.key === 'wrench'; a.scale.setScalar(tool ? 0.44 : 0.28); if (tool) { a.position.set(0, 0.12, -0.12); a.rotation.set(-0.15, -1.15, 0.25); } else if (it.gun) { a.scale.setScalar(0.5); a.position.set(-0.02, 0.1, -0.2); a.rotation.set(0, 1.45, 0); } else { a.position.set(-0.05, 0.08, -0.1); a.rotation.set(0, -0.5, 0); } b.scale.setScalar(tool ? 0.95 : it.gun ? 0.7 : 0.4); b.rotation.set(it.gun ? 0 : 0.9, -Math.PI / 2, 0); b.position.set(0, it.gun ? 0 : 0.05, tool ? 0.35 : 0.15); }
 }
@@ -108,7 +112,7 @@ function frame(dt) {
   const under = BLOCKS[game.world.get(Math.floor(c.x), Math.floor(c.y + 0.12), Math.floor(c.z))].kind === 'water'; sky.update(game.clock, c, far, under);
   renderer.clear(); renderer.info.reset(); renderer.render(scene, camera);
   if (playing && !settings.third && !p.dead) {
-    const l = game.world.lightAt(p.x, p.y + 1.4, p.z), li = Math.max((l >> 4) / 15 * sky.day, (l & 15) / 15 * 0.9, 0.08); hemi2.intensity = 2.1 * li; sun2.intensity = 2.2 * li; const s = game.swing > 0 ? Math.sin((1 - game.swing) * Math.PI) : 0, b = Math.sin(p.bob * 3) * 0.012, tall = innerWidth < innerHeight, x = tall ? 0.17 : 0.42; view.scale.setScalar(tall ? 0.72 : 1); sway.x += (-input.dx * 0.0004 - sway.x) * 0.1; view.position.set(x - s * 0.16, -0.36 + Math.abs(b) - s * 0.02, -0.72 - s * 0.12); view.rotation.set(-s * 0.95, s * 0.35, 0); renderer.clearDepth(); renderer.render(hand, handCam);
+    const l = game.world.lightAt(p.x, p.y + 1.4, p.z), li = Math.max((l >> 4) / 15 * sky.day, (l & 15) / 15 * 0.9, 0.08); hemi2.intensity = 2.1 * li; sun2.intensity = 2.2 * li; for (const m of heldMats()) m.envMapIntensity = 0.55 * li; const s = game.swing > 0 ? Math.sin((1 - game.swing) * Math.PI) : 0, b = Math.sin(p.bob * 3) * 0.012, tall = innerWidth < innerHeight, x = tall ? 0.17 : 0.42; view.scale.setScalar(tall ? 0.72 : 1); sway.x += (-input.dx * 0.0004 - sway.x) * 0.1; view.position.set(x - s * 0.16, -0.36 + Math.abs(b) - s * 0.02, -0.72 - s * 0.12); view.rotation.set(-s * 0.95, s * 0.35, 0); renderer.clearDepth(); renderer.render(hand, handCam);
   }
   if (playing) ui.frame(dt, camera, v3);
 }

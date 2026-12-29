@@ -39,6 +39,9 @@ export async function loadModels(set = 'hi', progress = () => {}) {
   })); globalThis.createImageBitmap = bitmap;
 }
 
+// 손에 드는 모델. 없으면 null (그때는 픽셀 그림을 세워서 쓴다)
+export function heldModel(k) { const f = glb['held_' + k]; if (!f) return null; const g = f.clone(); g.traverse(o => { if (o.isMesh) { o.material = relit('uni', o.material, o.geometry); o.castShadow = true; } }); return g; }
+
 class Pool { // 늘어나는 InstancedMesh
   constructor(scene, geo, mat, cast = true) { this.scene = scene; this.src = geo; this.mat = mat; this.cast = cast; this.cap = 0; this.n = 0; }
   grow(n) {

@@ -44,9 +44,9 @@ export function meshChunk(world, cx, cz, lush = 1) {
   // 칸 모서리(x, y, z)를 옮길 만큼과 둥근 법선. 둘레 여덟 칸에 만든 것이 끼어 있으면 옮기지 않는다
   const seen = new Map(), bend = (x, y, z) => {
     const key = (x - cx * C + 2) + (z - cz * C + 2) * 32 + y * 1024; let r = seen.get(key); if (r !== undefined) return r; r = null;
-    let n = 0, gx = 0, gy = 0, gz = 0, soft = 0, ok = y > 0;
-    for (let i = 0; ok && i < 8; i++) { const a = i & 1, b = (i >> 1) & 1, c = i >> 2, id = get(x - a, y - b, z - c); if (!SOLIDISH[id]) continue; if (!SOFT[id]) { ok = false; break; } n++; soft = Math.max(soft, SOFT[id]); gx += a ? 1 : -1; gy += b ? 1 : -1; gz += c ? 1 : -1; }
-    if (ok && n && n < 8) { const l = Math.hypot(gx, gy, gz); if (l > 0.1) { const k = (0.5 - n / 8), d = Math.sign(k) * Math.min(soft > 1 ? 0.34 : 0.25, Math.abs(k) * (soft > 1 ? 1.5 : 1.05)), j = soft > 1 ? 0.1 : 0.05; r = [-gx / l * d + (rnd(x, y, z) - 0.5) * j, -gy / l * d + (rnd(y, z, x) - 0.5) * j * (gx || gz ? 1 : 0.6), -gz / l * d + (rnd(z, x, y) - 0.5) * j, gx / l, gy / l, gz / l]; } }
+    let n = 0, gx = 0, gy = 0, gz = 0, soft = 0, wood = 0, ok = y > 0;
+    for (let i = 0; ok && i < 8; i++) { const a = i & 1, b = (i >> 1) & 1, c = i >> 2, id = get(x - a, y - b, z - c); if (!SOLIDISH[id]) continue; if (!SOFT[id]) { ok = false; break; } n++; if (id === B.log) wood = 1; soft = Math.max(soft, SOFT[id]); gx += a ? 1 : -1; gy += b ? 1 : -1; gz += c ? 1 : -1; }
+    if (ok && n && n < 8) { const l = Math.hypot(gx, gy, gz); if (l > 0.1) { const k = (0.5 - n / 8), d = Math.sign(k) * Math.min(wood ? 0.11 : soft > 1 ? 0.34 : 0.25, Math.abs(k) * (soft > 1 ? 1.5 : 1.05)), j = soft > 1 ? 0.1 : 0.05; r = [-gx / l * d + (rnd(x, y, z) - 0.5) * j, -gy / l * d + (rnd(y, z, x) - 0.5) * j * (gx || gz ? 1 : 0.6), -gz / l * d + (rnd(z, x, y) - 0.5) * j, gx / l, gy / l, gz / l]; } }
     seen.set(key, r); return r;
   };
   for (let y = 0; y < H; y++) for (let z = cz * C; z < cz * C + C; z++) for (let x = cx * C; x < cx * C + C; x++) {

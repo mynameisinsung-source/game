@@ -1,6 +1,6 @@
 // 시작점: 그리기 준비, 시점, 매 프레임 흐름
 import * as THREE from 'three';
-import { buildTiles, TILE, TILE_CANVAS } from './render/textures.js';
+import { buildTiles, tileColors } from './render/textures.js';
 import { shared, loadSurfaces } from './render/materials.js';
 import { Terrain } from './render/terrain.js';
 import { buildIcons, itemMesh } from './render/icons.js';
@@ -31,11 +31,11 @@ const resize = () => { const w = innerWidth, h = innerHeight; renderer.setPixelR
 
 // ---- 준비
 progress(0.05); await tick();
-shared.uTiles.value = await buildTiles(); if (settings.fine) await loadSurfaces(renderer); const kept = readSave(), set = settings.fine ? 'hi' : 'lite', early = !kept || (kept.region || 'mul') === 'mul'; await loadModels(set, r => progress(0.05 + r * 0.12), early ? FIRST_MODELS : MODEL_FILES); progress(0.17); await tick(); buildIcons(renderer); progress(0.25); await tick();
+const relief = settings.fine ? (mobile ? 'bump' : 'full') : false; { const t = await buildTiles(Math.min(mobile ? 1 : 8, renderer.capabilities.getMaxAnisotropy()), relief, !settings.fine); shared.uTiles.value = t.color; shared.uRelief.value = t.relief; } if (settings.fine) await loadSurfaces(renderer); const kept = readSave(), set = settings.fine ? 'hi' : 'lite', early = !kept || (kept.region || 'mul') === 'mul'; await loadModels(set, r => progress(0.05 + r * 0.12), early ? FIRST_MODELS : MODEL_FILES); progress(0.17); await tick(); buildIcons(renderer); progress(0.25); await tick();
 const sky = new Sky(scene, settings.shadow, mobile), feet = new FootShadows(scene), particles = new Particles(scene), save = kept, game = new Game({ scene, sky, particles }); game.settings = settings;
-const pal = {}; game.palette = b => pal[b.key] ??= (() => { const t = TILE_CANVAS[TILE[b.tiles.side]].getContext('2d').getImageData(0, 0, 32, 32).data, o = []; for (let i = 0; i < 40 && o.length < 5; i++) { const j = ((i * 397) % 1024) * 4; if (t[j + 3] > 100) o.push(`rgb(${t[j]},${t[j + 1]},${t[j + 2]})`); } return o; })();
+const pal = {}; game.palette = b => pal[b.key] ??= tileColors(b.tiles.side);
 game.start(save, r => progress(0.25 + r * 0.3)); progress(0.6); await tick();
-const terrain = new Terrain(scene, game.world), machines = new MachineView(scene, game.world), items = new ItemView(scene), body = new Puppet(scene, 'player'), extras = new Extras(scene); terrain.radius = settings.view;
+const terrain = new Terrain(scene, game.world, { relief, lush: !settings.fine ? 0.3 : mobile ? 0.45 : 1 }), machines = new MachineView(scene, game.world), items = new ItemView(scene), body = new Puppet(scene, 'player'), extras = new Extras(scene); terrain.radius = settings.view;
 for (let left = 1, i = 0; left > 0 && i < 60; i++) { left = terrain.update(game.player.x, game.player.z, 40); progress(Math.min(0.99, 0.62 + i * 0.02)); await tick(); }
 
 // 뒤 막의 모델은 노는 동안 하나씩 받는다. 다른 지역으로 떠나기 전에는 다 받을 때까지 기다린다

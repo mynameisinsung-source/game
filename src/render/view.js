@@ -4,7 +4,7 @@ import { MACHINE_MODELS, CHARACTERS, MODEL_FILES, orient } from './models.js';
 import { MACHINES, DIR } from '../data/machines.js';
 import { cartPos } from '../machines/rails.js';
 import { connects, isKinetic } from '../machines/kinetics.js';
-import { lit, shared, surface, dress } from './materials.js';
+import { lit, shared, surface, dress , water } from './materials.js';
 import { atlas, CELL, COLS } from './icons.js';
 
 const tmp = new THREE.Matrix4(), tmp2 = new THREE.Matrix4(), v3 = new THREE.Vector3(), q4 = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
@@ -39,7 +39,7 @@ export async function loadModels(set = 'hi', progress = () => {}, names = MODEL_
       if (MACHINE_MODELS[k]) { // 노드 이름: spin_ 은 X축으로 돌고, part숫자_ 는 임시 도형의 같은 번호 조각처럼 움직이고, 나머지는 고정된다
         f.scene.updateMatrixWorld(true); const parts = [], old = MACHINE_MODELS[k], mats = new Map();
         f.scene.traverse(o => { if (!o.isMesh) return; let a = null; for (let p = o; p; p = p.parent) { const n = /^part(\d+)_/.exec(p.name); if (n) { a = k === 'mast' ? pivot(p, 'z', 2) : k === 'brake' ? wheel(p) : old[n[1]]?.a || null; break; } if (/^axle/.test(p.name)) { a = pivot(p, 'z', -1); break; } if (p.name.startsWith('spin_')) { a = pivot(p, 'x', { fan: 6, winch: 3 }[k] || (/B$/.test(p.name) ? -1 : 1)); break; } }
-          if (!mats.has(o.material)) mats.set(o.material, { mat: relit('inst', o.material, o.geometry), flat: new THREE.MeshLambertMaterial({ color: o.material.color.clone().multiplyScalar(o.material.userData.boost || 1), map: o.material.map, vertexColors: !!o.geometry.attributes.color }) }); // flat: 아이콘과 손에 든 모습
+          if (!mats.has(o.material)) mats.set(o.material, { mat: relit('inst', o.material, o.geometry), flat: relit('uni', o.material, o.geometry) }); // flat: 아이콘과 손에 든 모습
           const geo = o.geometry.clone().applyMatrix4(o.matrixWorld), m = mats.get(o.material); if (k === 'steam_pipe') armsOf(geo).forEach((g, d) => { if (g) parts.push({ geo: g, ...m, a: armShow[d] || null, still: true }); }); else parts.push({ geo, ...m, a }); });
         if (parts.length) MACHINE_MODELS[k] = parts;
       }
@@ -52,7 +52,7 @@ export async function loadModels(set = 'hi', progress = () => {}, names = MODEL_
 // 지역을 떠날 때 그래픽 메모리에서 모델 그림을 내린다. 다시 그릴 때 저절로 올라간다
 export function freeTextures() { for (const k in glb) glb[k].scene?.traverse(o => { const m = o.material; if (m) for (const n of ['map', 'normalMap', 'roughnessMap', 'emissiveMap']) m[n]?.dispose(); }); }
 
-// 손에 드는 모델. 없으면 null (그때는 픽셀 그림을 세워서 쓴다)
+// 손에 드는 모델. 없으면 null (그때는 shapes.js의 모양을 쓴다)
 export function heldModel(k) { const f = glb['held_' + k]; if (!f) return null; const g = f.clone(); g.traverse(o => { if (o.isMesh) { o.material = relit('uni', o.material, o.geometry); o.castShadow = true; } }); return g; }
 
 class Pool { // 늘어나는 InstancedMesh
@@ -218,21 +218,23 @@ export class Sky {
   constructor(scene, shadows, small) { this.small = small;
     this.scene = scene; scene.fog = new THREE.Fog('#c8e8f4', 40, 90);
     this.hemi = new THREE.HemisphereLight('#dcefff', '#a39a8c', 2); this.sun = new THREE.DirectionalLight('#fff', 3); scene.add(this.hemi, this.sun, this.sun.target); this.setShadows(shadows);
-    this.uni = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, night: { value: 0 }, uTime: shared.uTime };
+    this.uni = { top: water.top, hor: water.hor, sunDir: water.sunDir, night: { value: 0 }, uTime: shared.uTime };
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 16), new THREE.ShaderMaterial({
       uniforms: this.uni, side: THREE.BackSide, depthWrite: false, fog: false,
       vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `uniform vec3 top, hor, sunDir; uniform float night, uTime; varying vec3 vP;
         float h1(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h1(i), h1(i+vec2(1,0)), f.x), mix(h1(i+vec2(0,1)), h1(i+vec2(1,1)), f.x), f.y); }
+        float fb(vec2 p){ return vn(p) * 0.5 + vn(p * 2.03 + 1.7) * 0.25 + vn(p * 4.1 + 5.2) * 0.125 + vn(p * 8.3 + 2.9) * 0.0625 + 0.03; }
         void main(){ vec3 d = normalize(vP); float y = max(d.y, 0.0); vec3 c = mix(hor, top, pow(y, 0.55));
           vec3 up = abs(sunDir.y) > 0.99 ? vec3(1,0,0) : vec3(0,0,1), sx = normalize(cross(up, sunDir)), sy = cross(sunDir, sx);
           vec2 s = vec2(dot(d, sx), dot(d, sy)); float side = dot(d, sunDir);
           float ang = acos(clamp(side, -1.0, 1.0)); c += vec3(1.0, 0.75, 0.45) * exp(-ang * 5.0) * 0.45 * (1.0 - night);
-          if (side > 0.0 && max(abs(s.x), abs(s.y)) < 0.055) c = vec3(1.0, 0.96, 0.78) * 1.4;
-          if (side < 0.0) { vec2 m = floor(s / 0.09 * 8.0); if (max(abs(s.x), abs(s.y)) < 0.045) c = mix(vec3(0.86, 0.9, 1.0), vec3(0.62, 0.68, 0.82), step(0.72, h1(m))); }
-          if (d.y > 0.0) { vec3 g = floor(d * 110.0); float st = h1(g.xy + g.z * 7.1); c += step(0.9972, st) * night * vec3(0.9, 0.95, 1.0) * (0.6 + 0.4 * sin(uTime * 2.0 + st * 900.0)); }
-          if (d.y > 0.03) { vec2 p = floor(d.xz / d.y * 9.0 + vec2(uTime * 0.06, 0.0)); float n = vn(p * 0.16) * 0.65 + vn(p * 0.4) * 0.35; float a = step(0.56, n) * smoothstep(0.03, 0.2, d.y); vec3 cl = mix(vec3(1.0), hor, 0.25) * mix(1.0, 0.12, night); c = mix(c, cl, a * 0.82); }
+          if (side > 0.0) { c += vec3(1.0, 0.86, 0.6) * exp(-ang * 16.0) * 0.55 * (1.0 - night); c = mix(c, vec3(1.0, 0.97, 0.84) * 1.4, smoothstep(0.052, 0.046, length(s))); }
+          if (side < 0.0) { float r = length(s); if (r < 0.05) { vec2 m = s / 0.045; float cr = smoothstep(0.35, 0.7, vn(m * 2.2 + 4.0) * 0.65 + vn(m * 5.0) * 0.35); vec3 mo = mix(vec3(0.93, 0.95, 1.0), vec3(0.66, 0.72, 0.86), cr) * (0.72 + 0.28 * sqrt(max(0.0, 1.0 - dot(m, m)))); c = mix(c, mo, smoothstep(0.045, 0.041, r)); } c += vec3(0.5, 0.6, 0.9) * exp(-length(s) * 14.0) * 0.18 * night; }
+          if (d.y > 0.0) { vec3 q = d * 90.0, g = floor(q); float st = h1(g.xy + g.z * 7.1); vec3 o = fract(q) - 0.5; c += step(0.9965, st) * smoothstep(0.42, 0.05, length(o)) * night * vec3(0.9, 0.95, 1.0) * (0.7 + 0.5 * sin(uTime * 2.0 + st * 900.0)); }
+          if (d.y > 0.02) { vec2 p = d.xz / (d.y + 0.08) * 1.15 + vec2(uTime * 0.008, 0.0); vec2 w = vec2(vn(p * 1.3 + 3.0), vn(p * 1.3 + 9.0)) * 0.7; float n = fb(p + w), n2 = n; if (n > 0.46) n2 = vn(p + w + sunDir.xz * 0.16 + 0.03) * 0.5 + vn((p + w + sunDir.xz * 0.16 + 0.03) * 2.03 + 1.7) * 0.25 + 0.125; float a = smoothstep(0.47, 0.68, n) * smoothstep(0.02, 0.2, d.y);
+            float sh = clamp((n - n2) * 3.2 + 0.62, 0.0, 1.0); vec3 day = mix(mix(hor, top, 0.45) * 0.86, vec3(1.0) * mix(vec3(1.0), hor + 0.25, 0.35), sh), cl = mix(day, mix(hor, top, 0.5) * 1.35 + 0.02, night); c = mix(c, cl, a * 0.92); }
           gl_FragColor = vec4(c, 1.0);
           #include <colorspace_fragment>
         }` })); this.dome.renderOrder = -10; this.dome.frustumCulled = false; scene.add(this.dome); this.day = 1;
@@ -246,6 +248,7 @@ export class Sky {
     // 그림자를 켠 낮에는 하늘빛을 줄이고 햇빛을 올려야 그림자가 눈에 보인다. 밤과 그림자를 끈 화면은 그대로 둔다
     const deep = this.sun.castShadow ? 1 - this.night : 0; this.sun.intensity = num(4) * (1 + SHADE.sun * deep); this.hemi.intensity = num(5) * (1.28 - SHADE.sky * deep);
     const px = Math.round(p.x / 2) * 2, py = Math.round(p.y / 2) * 2, pz = Math.round(p.z / 2) * 2; this.sun.target.position.set(px, py, pz); this.sun.position.set(px, py, pz).addScaledVector(dir, 70); this.dome.position.copy(p);
+    water.sunCol.value.copy(this.sun.color).multiplyScalar(up ? 1 - this.night * 0.6 : 0.35);
     const f = this.scene.fog; if (under) { f.color.set('#14506e').multiplyScalar(this.day); f.near = 1; f.far = 22; } else { f.color.copy(this.uni.hor.value); f.near = far * 0.55; f.far = far; }
     this.hemi.color.copy(this.uni.top.value).lerp(new THREE.Color('#fff'), 0.8);
   }

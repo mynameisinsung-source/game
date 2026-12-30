@@ -66,7 +66,7 @@ npm test         # 기계 계산 자동 테스트
 
 ## 모델 교체
 
-모델은 `assets/models/hi/`(PC용)와 `assets/models/lite/`(휴대폰용)의 GLB입니다. `src/render/models.js`의 `MODEL_FILES`에 적힌 이름만 읽고, 파일을 못 읽으면 코드로 만든 임시 도형으로 돌아갑니다. 새로 시작하면 `FIRST_MODELS`(1막에 쓰는 것)만 먼저 받고 나머지는 노는 동안 받습니다.
+모델은 `assets/models/hi/`(기본)와 `assets/models/lite/`(휴대폰 화면이 꺼질 때와 정교한 모델을 껐을 때)의 GLB입니다. `src/render/models.js`의 `MODEL_FILES`에 적힌 이름만 읽고, 파일을 못 읽으면 코드로 만든 임시 도형으로 돌아갑니다. 새로 시작하면 `FIRST_MODELS`(1막에 쓰는 것)만 먼저 받고 나머지는 노는 동안 받습니다.
 
 원본 GLB를 바꿨다면 `tools/pack-models.mjs`로 두 벌을 다시 만듭니다. 사용법은 그 파일 맨 위에 있습니다.
 

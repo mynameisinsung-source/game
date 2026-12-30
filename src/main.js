@@ -4,7 +4,7 @@ import { buildTiles, TILE, TILE_CANVAS } from './render/textures.js';
 import { shared, loadSurfaces } from './render/materials.js';
 import { Terrain } from './render/terrain.js';
 import { buildIcons, itemMesh } from './render/icons.js';
-import { MachineView, ItemView, Particles, Sky, Puppet, Extras, loadModels, heldModel, freeTextures } from './render/view.js';
+import { MachineView, ItemView, Particles, Sky, FootShadows, Puppet, Extras, loadModels, heldModel, freeTextures } from './render/view.js';
 import { MACHINE_MODELS, MODEL_FILES, FIRST_MODELS, orient, C as COL, Build } from './render/models.js';
 import { Game, readSave, clearSave } from './game/game.js';
 import { MACHINES } from './data/machines.js';
@@ -16,13 +16,13 @@ import { startAudio, setVolume, vol } from './ui/audio.js';
 import { hits } from './game/physics.js';
 
 const $ = id => document.getElementById(id), cv = $('view'), input = new Input(cv), mobile = input.touch;
-const settings = { view: mobile ? 4 : 6, sens: 1, sfx: 0.7, music: 0.45, shadow: !mobile, third: false, fine: !mobile };
-try { Object.assign(settings, JSON.parse(localStorage.getItem('gears.settings') || '{}')); } catch { /* 기본값 사용 */ }
+const settings = { view: mobile ? 4 : 6, sens: 1, sfx: 0.7, music: 0.45, shadow: true, third: false, fine: true, look: 1 };
+try { const old = JSON.parse(localStorage.getItem('gears.settings') || '{}'); if (mobile && !old.look) { delete old.shadow; delete old.fine; } /* 폰의 예전 기본값(그림자, 정교한 모델 꺼짐)은 버린다 */ Object.assign(settings, old); } catch { /* 기본값 사용 */ }
 const keep = () => { try { localStorage.setItem('gears.settings', JSON.stringify(settings)); } catch { /* 무시 */ } };
 const progress = r => { $('load').firstElementChild.style.width = `${r * 100}%`; }, tick = () => new Promise(r => setTimeout(r, 0));
 
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: !mobile, powerPreference: 'high-performance' }); } catch { $('load').outerHTML = '<p>이 브라우저에서는 3D 화면(WebGL)을 켤 수 없습니다. 크롬이나 사파리 최신 버전에서 열어 주세요.</p>'; throw new Error('WebGL을 쓸 수 없음'); }
+try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); } catch { $('load').outerHTML = '<p>이 브라우저에서는 3D 화면(WebGL)을 켤 수 없습니다. 크롬이나 사파리 최신 버전에서 열어 주세요.</p>'; throw new Error('WebGL을 쓸 수 없음'); }
 renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.05; renderer.shadowMap.enabled = settings.shadow; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.autoClear = false; renderer.info.autoReset = false;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(75, 1, 0.08, 900), hand = new THREE.Scene(), handCam = new THREE.PerspectiveCamera(60, 1, 0.01, 10);
 const hemi2 = new THREE.HemisphereLight('#fff', '#8a7a6a', 2), sun2 = new THREE.DirectionalLight('#fff4e0', 2.2); sun2.position.set(-1, 2, 2); hand.add(hemi2, sun2);
@@ -32,7 +32,7 @@ const resize = () => { const w = innerWidth, h = innerHeight; renderer.setPixelR
 // ---- 준비
 progress(0.05); await tick();
 shared.uTiles.value = await buildTiles(); if (settings.fine) await loadSurfaces(renderer); const kept = readSave(), set = settings.fine ? 'hi' : 'lite', early = !kept || (kept.region || 'mul') === 'mul'; await loadModels(set, r => progress(0.05 + r * 0.12), early ? FIRST_MODELS : MODEL_FILES); progress(0.17); await tick(); buildIcons(renderer); progress(0.25); await tick();
-const sky = new Sky(scene, settings.shadow), particles = new Particles(scene), save = kept, game = new Game({ scene, sky, particles }); game.settings = settings;
+const sky = new Sky(scene, settings.shadow, mobile), feet = new FootShadows(scene), particles = new Particles(scene), save = kept, game = new Game({ scene, sky, particles }); game.settings = settings;
 const pal = {}; game.palette = b => pal[b.key] ??= (() => { const t = TILE_CANVAS[TILE[b.tiles.side]].getContext('2d').getImageData(0, 0, 32, 32).data, o = []; for (let i = 0; i < 40 && o.length < 5; i++) { const j = ((i * 397) % 1024) * 4; if (t[j + 3] > 100) o.push(`rgb(${t[j]},${t[j + 1]},${t[j + 2]})`); } return o; })();
 game.start(save, r => progress(0.25 + r * 0.3)); progress(0.6); await tick();
 const terrain = new Terrain(scene, game.world), machines = new MachineView(scene, game.world), items = new ItemView(scene), body = new Puppet(scene, 'player'), extras = new Extras(scene); terrain.radius = settings.view;
@@ -112,7 +112,7 @@ function frame(dt) {
     preview(); guides(shared.uTime.value); body.root.visible = settings.third || p.dead > 0; if (body.root.visible) body.pose(dt, game.world, { x: p.x, y: smoothY, z: p.z, yaw: p.yaw, speed: Math.hypot(p.vx, p.vz), attack: game.swing > 0 ? 1 - game.swing : 0, pitch: p.pitch, dead: p.dead, air: !p.ground, flash: p.flash * 0.5 });
   } else { demo.a += dt * 0.03; game.factory.update(dt); const mul = game.region === 'mul', V = game.places.village, cx = mul || game.region === 'baram' ? 112 : V.x, cz = mul ? 96 : game.region === 'baram' ? 98 : V.z, cy = mul ? 25 : V.y + 3; camera.position.set(cx + Math.sin(demo.a) * 26, cy + 11, cz + Math.cos(demo.a) * 26); camera.lookAt(cx - 3, cy, cz); body.root.visible = false; wire.visible = ghost.visible = arrow.visible = false; for (const n of [...game.mobs.npcs, game.mobs.pal]) n.p.pose(dt, game.world, { ...n, speed: 0 }); }
   extras.update(game, shared.uTime.value, settings.third, dt);
-  const c = camera.position, far = terrain.radius * 16; terrain.update(c.x, c.z, mobile ? 5 : 7); machines.update(dt, shared.uTime.value, c.x, c.z, far); items.update(game.world, game.drops, camera, shared.uTime.value, sky.day, 40); particles.day = sky.day; particles.update(dt, c);
+  const c = camera.position, far = terrain.radius * 16; terrain.update(c.x, c.z, mobile ? 5 : 7); machines.update(dt, shared.uTime.value, c.x, c.z, far); items.update(game.world, game.drops, camera, shared.uTime.value, sky.day, 40); feet.update(game, !renderer.shadowMap.enabled, sky.day, settings.third); particles.day = sky.day; particles.update(dt, c);
   const under = BLOCKS[game.world.get(Math.floor(c.x), Math.floor(c.y + 0.12), Math.floor(c.z))].kind === 'water'; sky.update(game.clock, c, far, under);
   renderer.clear(); renderer.info.reset(); renderer.render(scene, camera);
   if (playing && !settings.third && !p.dead) {
@@ -122,11 +122,15 @@ function frame(dt) {
   if (playing) ui.frame(dt, camera, v3);
 }
 // 느리면 그림자, 해상도, 보이는 거리 순서로 스스로 낮춘다 (저장된 설정은 그대로 둔다)
+// 폰은 해상도를 먼저 조금 낮추고 그림자를 지킨다. 그림자가 꺼지면 발밑의 둥근 그림자(FootShadows)가 대신한다
 function lighter() {
+  if (mobile && scale > 1.05) { scale = Math.max(1, scale * 0.85); resize(); fps = 45; return; }
   if (renderer.shadowMap.enabled) { renderer.shadowMap.enabled = false; sky.setShadows(false); scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
   else if (scale > 0.8) { scale = Math.max(0.75, scale * 0.8); resize(); } else if (terrain.radius > 3) terrain.radius--; else return; fps = 45;
 }
 let last = performance.now(), slow = 0, fps = 60; const loop = now => { requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; const dt = Math.min(0.05, raw); if (document.hidden) return; fps += (1 / Math.max(raw, 0.001) - fps) * 0.05; if (playing && raw < 0.3 && fps < 36) { slow += raw; if (slow > 3) { slow = 0; lighter(); } } else slow = 0; frame(dt); }; requestAnimationFrame(loop);
+// 폰의 그래픽 메모리가 모자라 화면이 꺼지면 가벼운 모델로 바꿔 다시 연다
+cv.addEventListener('webglcontextlost', e => { if (!mobile || !settings.fine || document.hidden) return; e.preventDefault(); settings.fine = false; keep(); if (playing) game.save(); location.reload(); });
 addEventListener('visibilitychange', () => { if (document.hidden && playing) game.save(); }); addEventListener('pagehide', () => { if (playing) game.save(); });
 
 // ---- 첫 화면

@@ -214,7 +214,7 @@ const KEY = [ // [시각, 하늘 위, 지평선, 햇빛 색, 햇빛 세기, 주�
   [0.5, ...col('#3f8ede', '#c8e8f4', '#fffaf0'), 2.8, 2.0], [0.68, ...col('#4c90d6', '#d6e4e6', '#fff3dc'), 2.5, 1.9], [0.76, ...col('#44609e', '#f49a6a', '#ff9a5c'), 1.5, 1.2], [0.81, ...col('#181f48', '#4a3f70', '#8fa6e8'), 0.4, 0.6], [1, ...col('#0a1230', '#1a2850', '#8fa6e8'), 0.45, 0.5],
 ];
 export class Sky {
-  constructor(scene, shadows) {
+  constructor(scene, shadows, small) { this.small = small;
     this.scene = scene; scene.fog = new THREE.Fog('#c8e8f4', 40, 90);
     this.hemi = new THREE.HemisphereLight('#dcefff', '#a39a8c', 2); this.sun = new THREE.DirectionalLight('#fff', 3); scene.add(this.hemi, this.sun, this.sun.target); this.setShadows(shadows);
     this.uni = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, night: { value: 0 }, uTime: shared.uTime };
@@ -236,7 +236,7 @@ export class Sky {
           #include <colorspace_fragment>
         }` })); this.dome.renderOrder = -10; this.dome.frustumCulled = false; scene.add(this.dome); this.day = 1;
   }
-  setShadows(on) { const s = this.sun; s.castShadow = on; if (on) { s.shadow.mapSize.set(2048, 2048); const c = s.shadow.camera; c.left = c.bottom = -38; c.right = c.top = 38; c.near = 1; c.far = 160; c.updateProjectionMatrix(); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.04; } }
+  setShadows(on) { const s = this.sun; s.castShadow = on; if (on) { const n = this.small ? 1024 : 2048, w = this.small ? 24 : 38; s.shadow.mapSize.set(n, n); const c = s.shadow.camera; c.left = c.bottom = -w; c.right = c.top = w; c.near = 1; c.far = 160; c.updateProjectionMatrix(); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.04; } }
   update(t, p, far, under) {
     let i = 0; while (KEY[i + 1][0] < t) i++; const a = KEY[i], b = KEY[i + 1], k = (t - a[0]) / (b[0] - a[0]), mix = (n, c) => c.copy(a[n]).lerp(b[n], k), num = n => a[n] + (b[n] - a[n]) * k;
     mix(1, this.uni.top.value); mix(2, this.uni.hor.value); mix(3, this.sun.color); this.sun.intensity = num(4); this.hemi.intensity = num(5) * 1.28;
@@ -248,3 +248,17 @@ export class Sky {
   }
 }
 export function dispose(o) { o.parent?.remove(o); o.geometry?.dispose(); }
+
+// 그림자를 끈 화면에서 사람과 적이 떠 보이지 않게 발밑에 까는 둥근 그림자
+export class FootShadows {
+  constructor(scene, max = 48) {
+    const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 2, 16, 16, 16); g.addColorStop(0, 'rgba(0,0,0,.6)'); g.addColorStop(0.55, 'rgba(0,0,0,.4)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32);
+    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), max); this.mesh.frustumCulled = false; this.mesh.visible = false; this.max = max; scene.add(this.mesh);
+  }
+  update(g, on, day, third) {
+    this.mesh.visible = on; if (!on) return; const p = g.player, M = g.mobs, m = this.m ||= new THREE.Matrix4(); let n = 0; this.mesh.material.opacity = 0.35 + 0.65 * day;
+    const add = (q, r) => { if (!q || n >= this.max || Math.hypot(q.x - p.x, q.z - p.z) > 28) return; const hit = g.world.raycast({ x: q.x, y: q.y + 0.3, z: q.z }, { x: 0, y: -1, z: 0 }, 3.3); if (!hit) return; const y = q.y + 0.3 - hit.t; const s = r * (1 - 0.2 * Math.max(0, q.y - y)); if (s > 0) this.mesh.setMatrixAt(n++, m.makeScale(s, 1, s).setPosition(q.x, y + 0.02, q.z)); };
+    if (third && !p.dead) add(p, 1.1); add(M.pal, 0.9); for (const q of M.npcs) if (!q.sit) add(q, 1.1); for (const q of M.list) if (!q.gone) add(q, Math.max(0.8, (q.t?.w || q.w || 0.6) * 1.7));
+    this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}

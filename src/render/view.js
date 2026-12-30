@@ -213,6 +213,7 @@ const KEY = [ // [시각, 하늘 위, 지평선, 햇빛 색, 햇빛 세기, 주�
   [0, ...col('#0a1230', '#1a2850', '#8fa6e8'), 0.45, 0.5], [0.21, ...col('#141c40', '#38406e', '#8fa6e8'), 0.4, 0.55], [0.26, ...col('#4a7ab8', '#f2b184', '#ffb27a'), 1.6, 1.3], [0.34, ...col('#4c96dc', '#bfe0ee', '#fff6e6'), 2.5, 1.9],
   [0.5, ...col('#3f8ede', '#c8e8f4', '#fffaf0'), 2.8, 2.0], [0.68, ...col('#4c90d6', '#d6e4e6', '#fff3dc'), 2.5, 1.9], [0.76, ...col('#44609e', '#f49a6a', '#ff9a5c'), 1.5, 1.2], [0.81, ...col('#181f48', '#4a3f70', '#8fa6e8'), 0.4, 0.6], [1, ...col('#0a1230', '#1a2850', '#8fa6e8'), 0.45, 0.5],
 ];
+const SHADE = { sun: 0.12, sky: 0.68 };
 export class Sky {
   constructor(scene, shadows, small) { this.small = small;
     this.scene = scene; scene.fog = new THREE.Fog('#c8e8f4', 40, 90);
@@ -239,9 +240,11 @@ export class Sky {
   setShadows(on) { const s = this.sun; s.castShadow = on; if (on) { const n = this.small ? 1024 : 2048, w = this.small ? 24 : 38; s.shadow.mapSize.set(n, n); const c = s.shadow.camera; c.left = c.bottom = -w; c.right = c.top = w; c.near = 1; c.far = 160; c.updateProjectionMatrix(); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.04; } }
   update(t, p, far, under) {
     let i = 0; while (KEY[i + 1][0] < t) i++; const a = KEY[i], b = KEY[i + 1], k = (t - a[0]) / (b[0] - a[0]), mix = (n, c) => c.copy(a[n]).lerp(b[n], k), num = n => a[n] + (b[n] - a[n]) * k;
-    mix(1, this.uni.top.value); mix(2, this.uni.hor.value); mix(3, this.sun.color); this.sun.intensity = num(4); this.hemi.intensity = num(5) * 1.28;
+    mix(1, this.uni.top.value); mix(2, this.uni.hor.value); mix(3, this.sun.color); 
     const ang = (t - 0.25) * Math.PI * 2, sd = this.uni.sunDir.value.set(Math.cos(ang) * 0.95, Math.sin(ang), 0.32).normalize(), up = sd.y > -0.05, dir = up ? sd : v3.copy(sd).negate();
     this.night = this.uni.night.value = 1 - Math.min(1, Math.max(0, (num(5) - 0.5) / 1.2)); this.day = 0.22 + 0.78 * (1 - this.night);
+    // 그림자를 켠 낮에는 하늘빛을 줄이고 햇빛을 올려야 그림자가 눈에 보인다. 밤과 그림자를 끈 화면은 그대로 둔다
+    const deep = this.sun.castShadow ? 1 - this.night : 0; this.sun.intensity = num(4) * (1 + SHADE.sun * deep); this.hemi.intensity = num(5) * (1.28 - SHADE.sky * deep);
     const px = Math.round(p.x / 2) * 2, py = Math.round(p.y / 2) * 2, pz = Math.round(p.z / 2) * 2; this.sun.target.position.set(px, py, pz); this.sun.position.set(px, py, pz).addScaledVector(dir, 70); this.dome.position.copy(p);
     const f = this.scene.fog; if (under) { f.color.set('#14506e').multiplyScalar(this.day); f.near = 1; f.far = 22; } else { f.color.copy(this.uni.hor.value); f.near = far * 0.55; f.far = far; }
     this.hemi.color.copy(this.uni.top.value).lerp(new THREE.Color('#fff'), 0.8);

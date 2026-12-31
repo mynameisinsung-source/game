@@ -70,6 +70,8 @@ npm test         # 기계 계산 자동 테스트
 
 원본 GLB를 바꿨다면 `tools/pack-models.mjs`로 두 벌을 다시 만듭니다. 사용법은 그 파일 맨 위에 있습니다.
 
+사람(`player`, 이 저장소의 `npc_` 사람 19명)은 Higgsfield로 만들었고 자기 그림을 GLB 안에 가지고 있습니다. `pack-models.mjs` 대신 `tools/higgsfield/import.mjs`로 두 벌을 만듭니다. 키와 옷 색 변형은 `tools/higgsfield/characters.json`에서 고칩니다. 일꾼(`npc_worker`)과 배달꾼(`npc_courier`)은 시민 모델의, 고물상(`npc_junker`)은 한솔 모델의 옷 색만 바꾼 것입니다. 바꾸기 전과 뒤는 [`docs/people.jpg`](docs/people.jpg)에 있습니다.
+
 PC용은 재질 이름(`brass`, `linen` …)과 같은 이름의 `assets/textures/<이름>_{color,normal,orm}.webp`를 붙여 금속 반사와 천 결을 냅니다. 메뉴의 '정교한 모델'을 켜면 휴대폰에서도 PC용을 씁니다.
 
 - **캐릭터** (`player`, `npc_miller`, `npc_smith`, `npc_kid`, `ttalkkak`, `hollow`, `rustbug`, `boiler`, `sheep`, `boss`): 발밑이 원점, 앞은 +Z, 크기는 미터 단위. 애니메이션 이름이 `idle`, `walk`, `attack`이면 저절로 재생합니다. `hit`, `wind_down`, `talk`, `sit`도 있으면 맞을 때, 멈출 때, 말할 때, 쉴 때 씁니다. 키는 플레이어 1.75, 헛돌이 1.9, 딸깍 0.8, 물레치기 5.
@@ -79,4 +81,4 @@ PC용은 재질 이름(`brass`, `linen` …)과 같은 이름의 `assets/texture
 
 ## 사용한 것
 
-[three.js](https://threejs.org) 0.186.1 (MIT, `vendor/THREE-LICENSE`). 모델은 이 프로젝트에서 Blender 스크립트로 만들었고, 그 밖의 그림과 소리는 이 저장소의 코드가 만듭니다.
+[three.js](https://threejs.org) 0.186.1 (MIT, `vendor/THREE-LICENSE`). 사람 모델은 Higgsfield(콘셉트 그림 Seedream 5.5, 3D IDOL Max Turbo)로 만들었고, 기계와 태엽 로봇 같은 나머지 모델은 이 프로젝트에서 Blender 스크립트로 만들었습니다. 그 밖의 그림과 소리는 이 저장소의 코드가 만듭니다.
